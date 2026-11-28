@@ -1,5 +1,5 @@
 /* TabuTR – Service Worker: çevrimdışı oynanabilirlik için uygulama dosyalarını önbelleğe alır. */
-const CACHE = 'tabutr-v1.0.1';
+const CACHE = 'tabutr-v1.0.2';
 const ASSETS = [
   './',
   './index.html',

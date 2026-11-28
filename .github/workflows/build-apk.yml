@@ -1,0 +1,73 @@
+name: Android APK Oluştur
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Capacitor projesini hazırla
+        run: |
+          mkdir -p /tmp/cap/www
+          cp index.html manifest.webmanifest /tmp/cap/www/
+          cp -r css js icons /tmp/cap/www/
+          cd /tmp/cap
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "TabuTR" "com.efehuner.tabutr" --web-dir www
+          npx cap add android
+
+          # Uygulama ikonlarını TabuTR ikonlarıyla değiştir
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in android/app/src/main/res/mipmap-xxxhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xhdpi; do
+            cp www/icons/icon-512.png "$dir/ic_launcher.png"
+            cp www/icons/icon-512.png "$dir/ic_launcher_round.png"
+          done
+          for dir in android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-mdpi; do
+            cp www/icons/icon-192.png "$dir/ic_launcher.png"
+            cp www/icons/icon-192.png "$dir/ic_launcher_round.png"
+          done
+
+      - name: Release APK derle ve imzala
+        run: |
+          cd /tmp/cap/android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED="/tmp/TabuTR-aligned.apk"
+          KEYSTORE="/tmp/tabutr.keystore"
+
+          keytool -genkeypair -v -keystore "$KEYSTORE" -alias tabutr \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass tabutr123 -keypass tabutr123 \
+            -dname "CN=TabuTR, O=TabuTR, C=TR"
+
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED" "$ALIGNED"
+          "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:tabutr123 \
+            --key-pass pass:tabutr123 --out "$GITHUB_WORKSPACE/TabuTR.apk" "$ALIGNED"
+
+      - name: TabuTR.apk dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: TabuTR-Android-APK
+          path: TabuTR.apk
+          if-no-files-found: error
