@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>TabuTR – Otomatik Testler</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    pre { white-space: pre-wrap; }
+    .pass { color: #166534; } .fail { color: #b91c1c; font-weight: bold; }
+    iframe { width: 390px; height: 800px; border: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <h1>TabuTR Testleri</h1>
+  <pre id="results">Çalışıyor…</pre>
+  <iframe id="frame" title="Uygulama"></iframe>
+  <script type="module" src="./tests.js"></script>
+</body>
+</html>

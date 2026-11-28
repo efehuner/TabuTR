@@ -1,0 +1,457 @@
+/* TabuTR – Tarayıcı içi otomatik testler (birim + arayüz akışı). */
+import { TabuGame, PHASE } from '../js/game.js';
+import { getBuiltInWords } from '../js/data/defaultWords.js';
+
+const out = document.getElementById('results');
+const lines = [];
+let passed = 0;
+let failed = 0;
+function ok(cond, name) {
+  if (cond) { passed++; lines.push(`✔ ${name}`); }
+  else { failed++; lines.push(`✘ BAŞARISIZ: ${name}`); }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ═══════════ Birim testleri: oyun motoru ═══════════ */
+function makeWords(n) {
+  return Array.from({ length: n }, (_, i) => ({ id: `w${i}`, word: `Kelime${i}`, taboo: ['a', 'b', 'c', 'd', 'e'], source: 'default' }));
+}
+function newGame({ blue = ['A', 'B', 'C'], red = ['X', 'Y'], rounds = 6, passes = 3, words = makeWords(25), seenIds = [] } = {}) {
+  return new TabuGame({
+    teams: { blue: { name: 'Mavi', players: blue }, red: { name: 'Kırmızı', players: red } },
+    settings: { rounds, passes, turnTime: 60 },
+    words, seenIds,
+  });
+}
+
+function unitTests() {
+  // Veri seti
+  const data = getBuiltInWords();
+  ok(data.length >= 200, `Varsayılan veri seti en az 200 kart içeriyor (${data.length})`);
+  ok(data.every((w) => w.word && w.taboo.length === 5 && w.taboo.every((t) => t.trim())), 'Her kartta ana kelime + 5 yasaklı kelime var');
+  const names = data.map((w) => w.word.toLocaleLowerCase('tr-TR'));
+  const dups = names.filter((n, i) => names.indexOf(n) !== i);
+  ok(dups.length === 0, `Varsayılan sette tekrar eden ana kelime yok ${dups.length ? '(' + dups.join(', ') + ')' : ''}`);
+  const badTaboo = data.filter((w) => new Set(w.taboo.map((t) => t.toLocaleLowerCase('tr-TR'))).size !== 5 || w.taboo.some((t) => t.toLocaleLowerCase('tr-TR') === w.word.toLocaleLowerCase('tr-TR')));
+  ok(badTaboo.length === 0, `Yasaklı kelimeler benzersiz ve ana kelimeden farklı ${badTaboo.map((w) => w.word).join(', ')}`);
+
+  // Takım sırası & tur sayısı
+  let g = newGame({ rounds: 5 });
+  const order = [];
+  while (true) {
+    const t = g.prepareTurn();
+    if (!t) break;
+    order.push(t.teamIndex);
+    g.startTurn();
+    g.endTurn();
+  }
+  ok(order.length === 10, '5 tur = 10 anlatma sırası');
+  ok(order.every((t, i) => t === i % 2), 'Takımlar her zaman dönüşümlü (Mavi başlar)');
+  ok(g.phase === PHASE.GAME_OVER && g.completedRounds === 5, 'Tur sayısı tamamlanınca oyun otomatik biter');
+
+  // Adil oyuncu dağılımı + tekrar etmeme
+  let fair = true; let noBackToBack = true; let cycleOk = true;
+  for (let k = 0; k < 300; k++) {
+    g = newGame({ blue: ['A', 'B', 'C'], red: ['X', 'Y'], rounds: 6 });
+    const seq = { 0: [], 1: [] };
+    while (g.prepareTurn()) { seq[g.current.teamIndex].push(g.current.player); g.startTurn(); g.endTurn(); }
+    const counts = Object.values(g.teams[0].playerTurns);
+    if (!counts.every((c) => c === 2)) fair = false;
+    if (!Object.values(g.teams[1].playerTurns).every((c) => c === 3)) fair = false;
+    for (const s of Object.values(seq)) {
+      for (let i = 1; i < s.length; i++) if (s[i] === s[i - 1]) noBackToBack = false;
+    }
+    // Her döngüde herkes bir kez
+    if (new Set(seq[0].slice(0, 3)).size !== 3 || new Set(seq[0].slice(3, 6)).size !== 3) cycleOk = false;
+  }
+  ok(fair, 'Takım içi oyuncular eşit sayıda anlatıyor (300 simülasyon)');
+  ok(cycleOk, 'Herkes seçilmeden aynı oyuncu tekrar seçilmiyor');
+  ok(noBackToBack, 'Aynı oyuncu art arda iki kez anlatmıyor');
+
+  // Puan & pas bağımsızlığı
+  g = newGame({ passes: 2 });
+  g.prepareTurn(); g.startTurn();
+  g.correct(); g.correct(); g.taboo();
+  ok(g.teams[0].score === 1 && g.teams[1].score === 0, 'DOĞRU +1, TABU −1; yalnızca aktif takım etkilenir');
+  ok(g.pass() && g.pass() && g.teams[0].passesLeft === 0, 'PAS hakkı her kullanımda 1 azalır');
+  const scoreBefore = g.teams[0].score;
+  ok(g.pass() === null && !g.canPass(), 'Pas hakkı 0 iken PAS çalışmaz');
+  ok(g.teams[0].score === scoreBefore, 'PAS puanı değiştirmez');
+  g.endTurn();
+  ok(g.endTurn() === PHASE.TURN_OVER && g.turnIndex === 1, 'Süre bitişi birden fazla tetiklense de tur bir kez biter');
+  ok(g.startTurn() === null && g.correct() === null, 'Süresi biten tur yeniden başlatılamaz / cevap kabul etmez');
+  g.prepareTurn(); g.startTurn();
+  ok(g.teams[1].passesLeft === 2 && g.canPass(), 'Kırmızı takımın pas hakkı bağımsız');
+  g.taboo();
+  ok(g.teams[1].score === -1 && g.teams[0].score === 1, 'Takım puanları bağımsız tutuluyor');
+
+  // Kalan tur
+  g = newGame({ rounds: 3 });
+  g.prepareTurn();
+  ok(g.remainingRounds === 3 && g.currentRound === 1, 'Başlangıçta kalan tur = 3');
+  g.startTurn(); g.endTurn(); g.prepareTurn();
+  ok(g.remainingRounds === 3 && g.currentRound === 1, 'Kırmızı anlatırken hâlâ 1. tur');
+  g.startTurn(); g.endTurn(); g.prepareTurn();
+  ok(g.remainingRounds === 2 && g.currentRound === 2, 'İki takım da anlatınca tur sayısı artar');
+
+  // Kelime tekrar etmeme ve yeniden karıştırma
+  g = newGame({ words: makeWords(25), rounds: 20 });
+  g.prepareTurn();
+  const shown = [g.startTurn().id];
+  for (let i = 0; i < 24; i++) shown.push(g.correct().id);
+  ok(new Set(shown).size === 25, 'Havuz bitene kadar hiçbir kelime tekrar etmiyor');
+  const last = shown[shown.length - 1];
+  const after = g.correct();
+  ok(after && after.id !== last && g.reshuffleCount === 1, 'Havuz bitince yeniden karıştırılıyor (son kelime hemen tekrar gelmez)');
+
+  // Farklı oyunlarda farklı sıra
+  const firsts = new Set();
+  for (let i = 0; i < 10; i++) { const x = newGame({ words: makeWords(50) }); x.prepareTurn(); firsts.add(x.startTurn().id); }
+  ok(firsts.size > 3, 'Her yeni oyunda kelime sırası farklı');
+
+  // Görülmemiş kelimelere öncelik
+  const seen = makeWords(25).slice(0, 20).map((w) => w.id);
+  g = newGame({ words: makeWords(25), seenIds: seen });
+  g.prepareTurn();
+  const firstFive = [g.startTurn().id, g.correct().id, g.correct().id, g.correct().id, g.correct().id];
+  ok(firstFive.every((id) => !seen.includes(id)), 'Önceki oyunlarda görülmeyen kelimelere öncelik veriliyor');
+
+  // Hatalı kurulum
+  let threw = false;
+  try { newGame({ red: [] }); } catch { threw = true; }
+  ok(threw, 'Oyuncusu olmayan takımla oyun başlatılamaz');
+  let threwOne = false;
+  try { newGame({ blue: ['Ali'], red: ['Can', 'Ece'] }); } catch { threwOne = true; }
+  ok(threwOne, 'Takım başına 2 oyuncudan az (toplam 4 kişiden az) iken oyun başlatılamaz');
+}
+
+/* ═══════════ Arayüz akış testleri ═══════════ */
+const frame = document.getElementById('frame');
+let W; let D; let speed = 1;
+
+function loadApp() {
+  return new Promise((resolve) => {
+    frame.onload = () => {
+      W = frame.contentWindow; D = W.document;
+      // Zamanlayıcıyı hızlandırabilmek için performance.now yamalanır
+      const perf = W.performance;
+      const orig = perf.now.bind(perf);
+      let lastReal = orig(); let virt = lastReal;
+      perf.now = () => { const t = orig(); virt += (t - lastReal) * speed; lastReal = t; return virt; };
+      resolve();
+    };
+    frame.src = '../index.html?t=' + Date.now();
+  });
+}
+const $ = (s) => D.querySelector(s);
+const $$ = (s) => [...D.querySelectorAll(s)];
+async function waitFor(fn, ms = 4000, label = '') {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try { const v = fn(); if (v) return v; } catch { /* bekle */ }
+    await sleep(15);
+  }
+  throw new Error('Zaman aşımı: ' + label);
+}
+const click = (s) => { const el = typeof s === 'string' ? $(s) : s; if (!el) throw new Error('Bulunamadı: ' + s); el.click(); };
+const LS = (k) => JSON.parse(W.localStorage.getItem('tabutr.' + k));
+function addPlayer(team, name) {
+  const f = $(`form[data-add="${team}"]`);
+  f.player.value = name;
+  f.requestSubmit();
+}
+async function closeModal() {
+  click('.modal-actions .btn:last-child');
+  await waitFor(() => !$('.modal-overlay'), 2000, 'modal kapanması');
+}
+async function fastForwardTurn() {
+  speed = 25;
+  let sawWarning = false;
+  await waitFor(() => { if ($('.timer.warning')) sawWarning = true; return $('.turn-over'); }, 8000, 'süre bitişi');
+  speed = 1;
+  return sawWarning;
+}
+
+async function uiTests() {
+  // Kullanıcı verisini yedekle
+  const backup = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('tabutr.')) backup[k] = localStorage.getItem(k); }
+  Object.keys(backup).forEach((k) => localStorage.removeItem(k));
+  try {
+    localStorage.setItem('tabutr.settings', JSON.stringify({ turnTime: 30, rounds: 2, passes: 2, soundAlerts: false, visualWarning: true, endSound: false }));
+    await loadApp();
+    await waitFor(() => $('.screen-menu'), 4000, 'ana menü');
+    ok(true, 'Uygulama açılınca ana menü görünüyor');
+    const menuTexts = $$('.menu-buttons .btn').map((b) => b.textContent);
+    ok(['Oyna', 'Kelime Setleri', 'Ayarlar', 'Oyun Geçmişi', 'Çıkış'].every((t) => menuTexts.some((m) => m.includes(t))), 'Ana menüde Oyna / Kelime Setleri / Ayarlar / Oyun Geçmişi / Çıkış var');
+
+    // Çıkış onayı
+    click('[data-action="exit"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'çıkış modalı');
+    click('.modal-actions .btn:first-child');
+    await sleep(50);
+    ok($('.screen-menu') && !$('.modal-overlay'), 'Çıkış onayından vazgeçince menüde kalınıyor');
+
+    // ——— Kurulum ———
+    click('[data-go="setup"]');
+    await waitFor(() => $('.screen-setup'), 2000, 'kurulum');
+    click('[data-action="start"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'oyuncu eksik uyarısı');
+    ok($('.modal-body').textContent.includes('en az 2 oyuncu'), 'Oyuncusuz başlatma engelleniyor (Türkçe uyarı)');
+    await closeModal();
+
+    addPlayer('blue', 'Ali'); addPlayer('blue', 'Ayşe'); addPlayer('blue', 'ali');
+    $('form[data-add="blue"]').player.value = '';
+    addPlayer('red', 'Can');
+    ok($$('[data-players="blue"] .player').length === 2, 'Aynı isimli oyuncu tekrar eklenemiyor');
+    addPlayer('red', 'Silinecek');
+    click('[data-remove="red:1"]');
+    ok($$('[data-players="red"] .player').length === 1, 'Oyuncu silinebiliyor');
+    // 1 kişiyle (toplam 3 kişi) başlatma engellenmeli
+    click('[data-action="start"]');
+    await waitFor(() => $('.modal-overlay'), 2000, '3 kişi uyarısı');
+    ok($('.modal-body').textContent.includes('toplam 4 kişi'), 'Takım başına 2 oyuncudan az iken başlatma engelleniyor');
+    await closeModal();
+    addPlayer('red', 'Ece');
+    const blueName = $('[data-team-name="blue"]');
+    blueName.value = 'Kartallar'; blueName.dispatchEvent(new W.Event('input'));
+    ok(LS('teams.last').blue.name === 'Kartallar', 'Takım adı değiştirilebiliyor ve saklanıyor');
+
+    // Yetersiz kelimeli set
+    click('[data-set="custom"]');
+    click('[data-action="start"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'yetersiz kelime uyarısı');
+    ok($('.modal-body').textContent.includes('en az 10 kelime'), 'Yetersiz kelimeli setle oyun başlatılamıyor');
+    await closeModal();
+    click('[data-set="default"]');
+
+    // ——— 1. sıra: Mavi ———
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-turnintro'), 2000, 'sıra ekranı');
+    ok($('.intro-team').textContent === 'Kartallar' && $('.screen-turnintro').classList.contains('bg-blue'), 'İlk sıra Mavi takımda (takım adı ve rengi)');
+    const p1 = $('.intro-player').textContent;
+    ok(['Ali', 'Ayşe'].includes(p1), 'Mavi takımdan rastgele oyuncu seçildi');
+    ok($('.intro-msg').textContent === 'Anlatma Sırası Sende!', '"Anlatma Sırası Sende!" mesajı gösteriliyor');
+    ok($('.intro-info').textContent.includes('Kalan Tur') && $('.intro-info b').textContent === '2', 'Kalan tur sayısı gösteriliyor');
+
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-play'), 2000, 'oyun ekranı');
+    ok($('[data-word]').textContent.length > 0 && $$('[data-taboo] li').length === 5, 'Kartta ana kelime ve 5 yasaklı kelime var');
+    const seenWords = new Set([$('[data-word]').textContent]);
+    click('[data-answer="correct"]'); seenWords.add($('[data-word]').textContent);
+    click('[data-answer="correct"]'); seenWords.add($('[data-word]').textContent);
+    click('[data-answer="correct"]'); seenWords.add($('[data-word]').textContent);
+    ok($('[data-score="blue"]').textContent === '3', 'DOĞRU butonu puanı artırıyor');
+    click('[data-answer="taboo"]'); seenWords.add($('[data-word]').textContent);
+    ok($('[data-score="blue"]').textContent === '2', 'TABU butonu puanı düşürüyor');
+    click('[data-answer="pass"]'); seenWords.add($('[data-word]').textContent);
+    click('[data-answer="pass"]'); seenWords.add($('[data-word]').textContent);
+    ok($('[data-answer="pass"]').disabled && $('[data-pass="blue"]').textContent === '0', 'Pas hakkı bitince PAS devre dışı');
+    ok($('[data-score="blue"]').textContent === '2', 'PAS puanı değiştirmiyor');
+    ok(seenWords.size === 7, 'Gösterilen kelimeler tekrar etmiyor');
+
+    // Hatalı kelime bildir
+    const reportedWord = $('[data-word]').textContent;
+    click('[data-action="report"]');
+    await waitFor(() => $('.report-form'), 2000, 'bildirim formu');
+    D.querySelector('input[name="reason"][value="taboo"]').checked = true;
+    $('.report-form').note.value = 'Test notu';
+    await closeModal();
+    const reps = LS('reports');
+    ok(reps.default.length === 1 && reps.default[0].reason === 'taboo' && reps.default[0].word === reportedWord, 'Hatalı kelime bildirimi varsayılan sete ayrı kaydedildi');
+    ok($('[data-score="blue"]').textContent === '2' && $('[data-word]').textContent === reportedWord, 'Bildirim puanı ve kartı değiştirmiyor');
+
+    const sawWarning = await fastForwardTurn();
+    ok(sawWarning, 'Son 10 saniyede görsel uyarı gösterildi');
+    ok($$('[data-answers] button').every((b) => b.disabled), 'Süre dolunca cevap butonları devre dışı');
+    ok($('.turn-over').textContent.includes('Süre Doldu') && $('[data-action="continue"]').textContent === 'Devam Et' && $('[data-action="exit"]'), 'Süre bitiminde skorlar + Devam Et + Çıkış gösteriliyor');
+    ok($('.turn-over [data-score="blue"]').textContent === '2' && $('.turn-over [data-score="red"]').textContent === '0', 'Tur sonunda iki takımın puanı doğru');
+
+    // ——— 2. sıra: Kırmızı ———
+    click('[data-action="continue"]');
+    await waitFor(() => $('.screen-turnintro'), 2000, 'sıra 2');
+    ok($('.screen-turnintro').classList.contains('bg-red') && ['Can', 'Ece'].includes($('.intro-player').textContent), 'İkinci sıra Kırmızı takımda');
+    ok($('.intro-info b').textContent === '2', 'Kırmızı anlatırken kalan tur hâlâ 2 (tur iki takım anlatınca artar)');
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-play'), 2000, 'oyun 2');
+    ok(!$('[data-answer="pass"]').disabled && $('[data-pass="red"]').textContent === '2', 'Kırmızının pas hakkı bağımsız (2)');
+    click('[data-answer="correct"]');
+    seenWords.add($('[data-word]').textContent);
+    await fastForwardTurn();
+
+    // ——— 3. sıra: Mavi (diğer oyuncu) ———
+    click('[data-action="continue"]');
+    await waitFor(() => $('.screen-turnintro'), 2000, 'sıra 3');
+    const p3 = $('.intro-player').textContent;
+    ok($('.screen-turnintro').classList.contains('bg-blue') && p3 !== p1 && ['Ali', 'Ayşe'].includes(p3), 'Mavi takımda sıra diğer oyuncuya geçti');
+    ok($('.intro-info b').textContent === '1', 'Kalan tur 1’e düştü');
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-play'), 2000, 'oyun 3');
+    ok(!seenWords.has($('[data-word]').textContent), 'Yeni turda önceki kelimeler tekrar gelmiyor');
+    ok($('[data-answer="pass"]').disabled, 'Mavinin pas hakkı turlar arasında korunuyor (0)');
+    await fastForwardTurn();
+    click('[data-action="continue"]');
+    await waitFor(() => $('.screen-turnintro'), 2000, 'sıra 4');
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-play'), 2000, 'oyun 4');
+    await fastForwardTurn();
+    ok($('[data-action="continue"]').textContent === 'Sonuçları Gör', 'Son turda "Sonuçları Gör" gösteriliyor');
+    click('[data-action="continue"]');
+    await waitFor(() => $('.screen-results'), 2000, 'sonuç');
+    ok($('.results-title').textContent.includes('Kartallar Kazandı'), 'Kazanan takım doğru gösteriliyor');
+    ok($('.final-blue .final-score').textContent === '2' && $('.final-red .final-score').textContent === '1', 'Sonuç ekranında puanlar doğru');
+    ok($('.results-meta').textContent.includes('2'), 'Oynanan toplam tur gösteriliyor');
+    ok($('.results-highlights').textContent.includes('Günün Yıldızı') && $('.totals-row').textContent.includes('Doğru'), 'Sonuç ekranında maç özeti ve Günün Yıldızı gösteriliyor');
+    const hist = LS('history');
+    ok(hist.length === 1 && hist[0].blueScore === 2 && hist[0].redScore === 1 && hist[0].winner === 'blue' && hist[0].roundsPlayed === 2 && hist[0].blueName === 'Kartallar', 'Oyun geçmişe kaydedildi');
+    ok(Array.isArray(LS('words.seen')) && LS('words.seen').length >= 9, 'Görülen kelimeler sonraki oyunlar için kaydedildi');
+
+    click('[data-action="again"]');
+    await waitFor(() => $('.screen-setup'), 2000, 'yeniden oyna');
+    ok($$('[data-players="blue"] .player').length === 2 && $('[data-team-name="blue"]').value === 'Kartallar', 'Yeniden Oyna kurulum ekranını açıyor (takımlar hatırlanıyor)');
+
+    // Oyun ortasında çıkış
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-turnintro'), 2000, 'yeni oyun');
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-play'), 2000, 'yeni oyun ekranı');
+    click('[data-action="quit"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'çıkış onayı');
+    await closeModal();
+    await waitFor(() => $('.screen-menu'), 2000, 'menüye dönüş');
+    ok(LS('history').length === 1, 'Yarıda bırakılan oyun ana menüye döner ve geçmişe kaydedilmez');
+    speed = 50; await sleep(400); speed = 1;
+    ok($('.screen-menu') && !$('.turn-over'), 'Çıkıştan sonra zamanlayıcı tamamen durdu');
+
+    // ——— Kelime setleri ———
+    click('[data-go="wordsets"]');
+    await waitFor(() => $('.screen-wordsets'), 2000, 'kelime setleri');
+    click('[data-open="custom"]');
+    await waitFor(() => $('.screen-wordeditor'), 2000, 'düzenleyici');
+    const addWord = async (word, taboo) => {
+      click('[data-action="add"]');
+      await waitFor(() => $('.word-form'), 2000, 'kelime formu');
+      const f = $('.word-form');
+      f.word.value = word;
+      taboo.forEach((t, i) => { f[`t${i}`].value = t; });
+      click('#word-form-submit');
+      await sleep(20);
+    };
+    await addWord('Boş', ['', '', '', '', '']);
+    ok($('.word-form') && $('.form-error').textContent.length > 0, 'Eksik yasaklı kelimelerle kart eklenemiyor');
+    click('.modal-actions .btn:first-child');
+    await sleep(20);
+    for (let i = 1; i <= 10; i++) await addWord(`Özel${i}`, [`a${i}`, `b${i}`, `c${i}`, `d${i}`, `e${i}`]);
+    ok($$('.word-item').length === 10, 'Kendi kelimelerime 10 kelime eklendi');
+    await addWord('Özel1', ['x', 'y', 'z', 'q', 'w']);
+    ok($('.form-error')?.textContent.includes('zaten'), 'Aynı ana kelime iki kez eklenemiyor');
+    click('.modal-actions .btn:first-child');
+    await sleep(20);
+    click($$('[data-del]')[0]);
+    await waitFor(() => $('.modal-overlay'), 2000, 'minimum uyarısı');
+    ok($('.modal-header h2').textContent.includes('yapılamaz') && $('.modal-body').textContent.includes('en az 10'), 'Minimum sayıdayken silme engelleniyor (Türkçe uyarı)');
+    await closeModal();
+    await addWord('Özel11', ['a', 'b', 'c', 'd', 'e']);
+    const firstId = $$('[data-edit]')[0].dataset.edit;
+    click(`[data-edit="${firstId}"]`);
+    await waitFor(() => $('.word-form'), 2000, 'düzenleme formu');
+    $('.word-form').word.value = 'Düzenlendi';
+    click('#word-form-submit');
+    await sleep(20);
+    ok($$('.word-item strong').some((s) => s.textContent === 'Düzenlendi'), 'Kelime düzenlenebiliyor');
+    click($$('[data-del]')[1]);
+    await waitFor(() => $('.modal-overlay'), 2000, 'silme onayı');
+    await closeModal();
+    ok($$('.word-item').length === 10, 'Minimumun üzerindeyken silme çalışıyor');
+    click('[data-action="save"]');
+    await waitFor(() => $('.screen-wordsets'), 2000, 'kaydet sonrası');
+    ok(LS('words.custom').length === 10, 'Kaydet ile kelimeler kalıcı saklandı ve set ekranına dönüldü');
+
+    // Varsayılan set: düzenle + kaydetmeden çıkış uyarısı
+    click('[data-open="default"]');
+    await waitFor(() => $('.screen-wordeditor'), 2000, 'varsayılan düzenleyici');
+    const defCount = $$('.word-item').length;
+    ok(defCount >= 200, 'Varsayılan kelime listesi görüntüleniyor');
+    const search = $('.search'); search.value = 'deniz'; search.dispatchEvent(new W.Event('input'));
+    ok($$('.word-item').length >= 1 && $$('.word-item').length < defCount, 'Kelime arama çalışıyor');
+    click($$('[data-del]')[0]);
+    await waitFor(() => $('.modal-overlay'), 2000, 'silme onayı');
+    await closeModal();
+    click('[data-action="back-menu"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'kaydedilmemiş uyarısı');
+    ok($('.modal-header h2').textContent.includes('Kaydedilmemiş'), 'Kaydedilmemiş değişiklikte uyarı veriliyor');
+    await closeModal();
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+    ok(LS('words.default') === null, 'Kaydetmeden çıkınca değişiklik saklanmadı; Geri ana menüye döndü');
+
+    // ——— Ayarlar ———
+    click('[data-go="settings"]');
+    await waitFor(() => $('.screen-settings'), 2000, 'ayarlar');
+    click('[data-time="90"]');
+    click('.stepper[data-key="rounds"] [data-step="1"]');
+    for (let i = 0; i < 15; i++) click('.stepper[data-key="passes"] [data-step="1"]');
+    ok($('[data-out="passes"]').textContent === '10', 'Pas hakkı en fazla 10');
+    const sw = $('[data-toggle="visualWarning"]'); sw.checked = false; sw.dispatchEvent(new W.Event('change'));
+    click('[data-action="save"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+    const st = LS('settings');
+    ok(st.turnTime === 90 && st.rounds === 3 && st.passes === 10 && st.visualWarning === false, 'Ayarlar kaydedildi');
+
+    // Yenileme sonrası kalıcılık
+    await loadApp();
+    await waitFor(() => $('.screen-menu'), 4000, 'yeniden yükleme');
+    click('[data-go="settings"]');
+    await waitFor(() => $('.screen-settings'), 2000, 'ayarlar 2');
+    ok($('[data-time="90"]').classList.contains('active') && $('[data-out="rounds"]').textContent === '3', 'Sayfa yenilenince ayarlar korunuyor');
+    for (let i = 0; i < 15; i++) click('.stepper[data-key="passes"] [data-step="-1"]');
+    ok($('[data-out="passes"]').textContent === '0', 'Pas hakkı en az 0');
+    click('[data-action="back"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'ayar uyarısı');
+    await closeModal();
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+    click('[data-go="wordsets"]');
+    await waitFor(() => $('.screen-wordsets'), 2000, 'setler');
+    ok($('[data-open="custom"] .badge').textContent.includes('10'), 'Sayfa yenilenince özel kelimeler korunuyor');
+    click('[data-open-reports]');
+    await waitFor(() => $('.screen-reports'), 2000, 'bildirimler');
+    ok($$('.report-item').length === 1, 'Bildirimler listeleniyor');
+    click('[data-tab="custom"]');
+    await waitFor(() => $('.tab.active')?.dataset.tab === 'custom', 2000, 'sekme');
+    ok($$('.report-item').length === 0, 'Özel kelime bildirimleri ayrı tutuluyor');
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-wordsets'), 2000, 'setler');
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+
+    // ——— Geçmiş ———
+    click('[data-go="history"]');
+    await waitFor(() => $('.screen-history'), 2000, 'geçmiş');
+    ok($$('.history-item').length === 1, 'Geçmiş oyunlar listeleniyor');
+    click('.history-item');
+    await waitFor(() => $('.history-detail'), 2000, 'ayrıntı');
+    ok($('.history-detail').textContent.includes('Kartallar') && $$('.turn-table tbody tr').length === 4, 'Geçmiş oyun ayrıntısı görüntüleniyor');
+    await closeModal();
+    click('[data-action="clear"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'temizleme onayı');
+    click('.modal-actions .btn:first-child');
+    await sleep(30);
+    ok(LS('history').length === 1, 'Onay verilmezse geçmiş silinmiyor');
+    click('[data-action="clear"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'temizleme onayı 2');
+    await closeModal();
+    await waitFor(() => $('.empty-state'), 2000, 'boş geçmiş');
+    ok(LS('history').length === 0, 'Onay sonrası geçmiş temizlendi');
+  } catch (e) {
+    ok(false, 'Arayüz testi hatası: ' + e.message);
+  } finally {
+    Object.keys(localStorage).filter((k) => k.startsWith('tabutr.')).forEach((k) => localStorage.removeItem(k));
+    Object.entries(backup).forEach(([k, v]) => localStorage.setItem(k, v));
+  }
+}
+
+(async () => {
+  try { unitTests(); } catch (e) { ok(false, 'Birim testi hatası: ' + e.message); }
+  await uiTests();
+  out.innerHTML = lines.map((l) => `<span class="${l.startsWith('✔') ? 'pass' : 'fail'}">${l}</span>`).join('\n')
+    + `\n\nSONUÇ: ${passed} başarılı, ${failed} başarısız\nTESTS_DONE`;
+})();
