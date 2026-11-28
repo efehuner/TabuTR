@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -71,3 +74,12 @@ jobs:
           name: TabuTR-Android-APK
           path: TabuTR.apk
           if-no-files-found: error
+
+      - name: GitHub Release olarak yayınla
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: TabuTR Android APK
+          body: "TabuTR Android kurulum dosyası (`TabuTR.apk`)."
+          files: TabuTR.apk
+          make_latest: true
