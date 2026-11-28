@@ -1,6 +1,6 @@
 /** TabuTR – Uygulama giriş noktası. */
-import { registerScreen, navigate } from './router.js';
-import { renderMenu, renderGoodbye } from './screens/menu.js';
+import { registerScreen, navigate, handleBack } from './router.js';
+import { renderMenu, renderGoodbye, confirmExit } from './screens/menu.js';
 import { renderSettings } from './screens/settings.js';
 import { renderWordSets, renderWordEditor, renderReports } from './screens/wordsets.js';
 import { renderSetup } from './screens/setup.js';
@@ -22,3 +22,16 @@ registerScreen('history', renderHistory);
 
 initPWA();
 navigate('menu');
+
+// Android geri tuşu: Capacitor APK ve Web/PWA desteği
+const capApp = window.Capacitor?.Plugins?.App;
+if (capApp && typeof capApp.addListener === 'function') {
+  capApp.addListener('backButton', () => handleBack(confirmExit));
+} else if (window.history && typeof window.history.pushState === 'function') {
+  window.history.replaceState({ tabutrGuard: true }, '');
+  window.history.pushState({ tabutrSentinel: true }, '');
+  window.addEventListener('popstate', () => {
+    window.history.pushState({ tabutrSentinel: true }, '');
+    handleBack(confirmExit);
+  });
+}

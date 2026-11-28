@@ -26,7 +26,7 @@ Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duyma
 - **Oyun Mekaniği ve Süre Sistemi:**
   - **DOĞRU (+1 puan)**, **TABU (-1 puan)** ve **PAS (puan değişmez)** aksiyonları.
   - Takımların puanları ve pas hakları birbirinden bağımsız tutulur; pas hakkı 0 olduğunda PAS butonu devre dışı kalır.
-  - Ayarlanabilir tur süresi (`30`, `45`, `60`, `90`, `120` saniye — varsayılan `60` sn), tur sayısı (`1–20` — varsayılan `5`) ve pas hakkı (`0–10` — varsayılan `5`).
+  - Ayarlanabilir tur süresi (`30`, `45`, `60`, `90`, `120` saniye — varsayılan `60` sn), tur sayısı (`1–20` — varsayılan `5`) ve pas hakkı (`0–30` — varsayılan `5`).
   - 1 tur, Mavi ve Kırmızı takımın birer kez anlatmasıyla tamamlanır.
   - **Son 10 Saniye Uyarısı:** Görsel kenarlık/sayaç uyarısı ve Web Audio API ile üretilen düşük seviyeli, tek seferlik bildirim sesi; süre bitişi, oyun sonu bildirim sesleri ve Android titreşim geri bildirimi ayarlardan bağımsız olarak açılıp kapatılabilir.
 - **Android / Mobil Uyumluluk İyileştirmeleri:**

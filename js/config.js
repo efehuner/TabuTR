@@ -13,7 +13,7 @@ export const MIN_PLAYERS_PER_TEAM = 2;
 
 export const TIME_OPTIONS = [30, 45, 60, 90, 120];
 export const ROUND_LIMITS = { min: 1, max: 20 };
-export const PASS_LIMITS = { min: 0, max: 10 };
+export const PASS_LIMITS = { min: 0, max: 30 };
 export const WARNING_SECONDS = 10;
 
 export const DEFAULT_SETTINGS = {

@@ -42,3 +42,38 @@ function closeAllModals() {
   const root = document.getElementById('modal-root');
   if (root) root.innerHTML = '';
 }
+
+/**
+ * Android donanım / hareket geri tuşu için aktif ekrana göre geri dönüş davranışı.
+ * @param {() => void} onMenuBack Ana menüdeyken geri tuşuna basıldığında çalışır
+ */
+export function handleBack(onMenuBack) {
+  const modal = document.querySelector('#modal-root .modal-overlay');
+  if (modal) {
+    const closeBtn = modal.querySelector('.modal-close');
+    if (closeBtn) closeBtn.click();
+    return;
+  }
+  const turnOverExit = document.querySelector('.turn-over [data-action="exit"]');
+  if (turnOverExit) {
+    turnOverExit.click();
+    return;
+  }
+  const backBtn = document.querySelector('#app [data-action="back"]');
+  if (backBtn) {
+    backBtn.click();
+    return;
+  }
+  const quitBtn = document.querySelector('#app [data-action="quit"]');
+  if (quitBtn) {
+    quitBtn.click();
+    return;
+  }
+  if (currentName === 'results' || currentName === 'goodbye') {
+    navigate('menu');
+    return;
+  }
+  if (currentName === 'menu') {
+    onMenuBack?.();
+  }
+}

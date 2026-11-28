@@ -3,6 +3,25 @@ import { navigate } from '../router.js';
 import { confirmDialog } from '../ui.js';
 import { canInstall, promptInstall, onInstallAvailabilityChange } from '../pwa.js';
 
+export async function confirmExit() {
+  const ok = await confirmDialog({
+    title: 'Çıkış',
+    message: 'TabuTR\'den çıkmak istediğinize emin misiniz? Ayarlarınız ve kelimeleriniz cihazınızda saklı kalacak.',
+    confirmLabel: 'Çıkış Yap',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    const capApp = window.Capacitor?.Plugins?.App;
+    if (capApp && typeof capApp.exitApp === 'function') {
+      capApp.exitApp();
+      return;
+    }
+  } catch { /* yok say */ }
+  window.close(); // Tarayıcıda yalnızca script ile açılan pencerelerde çalışır
+  setTimeout(() => navigate('goodbye'), 250);
+}
+
 export function renderMenu(view) {
   view.innerHTML = `
     <div class="menu-wrap">
@@ -37,17 +56,7 @@ export function renderMenu(view) {
   const off = onInstallAvailabilityChange(refreshInstall);
   installBtn.addEventListener('click', () => promptInstall());
 
-  view.querySelector('[data-action="exit"]').addEventListener('click', async () => {
-    const ok = await confirmDialog({
-      title: 'Çıkış',
-      message: 'TabuTR\'den çıkmak istediğinize emin misiniz? Ayarlarınız ve kelimeleriniz cihazınızda saklı kalacak.',
-      confirmLabel: 'Çıkış Yap',
-      danger: true,
-    });
-    if (!ok) return;
-    window.close(); // Yalnızca uygulama/pencere script ile açıldıysa çalışır
-    setTimeout(() => navigate('goodbye'), 250);
-  });
+  view.querySelector('[data-action="exit"]').addEventListener('click', confirmExit);
 
   return off;
 }

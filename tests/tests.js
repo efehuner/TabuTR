@@ -389,13 +389,25 @@ async function uiTests() {
     await waitFor(() => $('.screen-settings'), 2000, 'ayarlar');
     click('[data-time="90"]');
     click('.stepper[data-key="rounds"] [data-step="1"]');
-    for (let i = 0; i < 15; i++) click('.stepper[data-key="passes"] [data-step="1"]');
-    ok($('[data-out="passes"]').textContent === '10', 'Pas hakkı en fazla 10');
+    for (let i = 0; i < 35; i++) click('.stepper[data-key="passes"] [data-step="1"]');
+    ok($('[data-out="passes"]').textContent === '30', 'Pas hakkı en fazla 30');
     const sw = $('[data-toggle="visualWarning"]'); sw.checked = false; sw.dispatchEvent(new W.Event('change'));
     click('[data-action="save"]');
     await waitFor(() => $('.screen-menu'), 2000, 'menü');
     const st = LS('settings');
-    ok(st.turnTime === 90 && st.rounds === 3 && st.passes === 10 && st.visualWarning === false, 'Ayarlar kaydedildi');
+    ok(st.turnTime === 90 && st.rounds === 3 && st.passes === 30 && st.visualWarning === false, 'Ayarlar kaydedildi');
+
+    // Geri tuşu (popstate) testi
+    click('[data-go="history"]');
+    await waitFor(() => $('.screen-history'), 2000, 'geçmiş geri testi');
+    W.dispatchEvent(new W.PopStateEvent('popstate'));
+    await waitFor(() => $('.screen-menu'), 2000, 'popstate ile menüye dönüş');
+    ok(true, 'Geri tuşu alt ekrandan ana menüye döndürüyor');
+    W.dispatchEvent(new W.PopStateEvent('popstate'));
+    await waitFor(() => $('.modal-overlay'), 2000, 'popstate çıkış onayı');
+    ok($('.modal-body').textContent.includes('çıkmak istediğinize'), 'Ana menüde geri tuşuna basınca çıkış onayı soruluyor');
+    click('.modal-actions .btn:first-child');
+    await waitFor(() => !$('.modal-overlay'), 2000, 'modal kapanışı');
 
     // Yenileme sonrası kalıcılık
     await loadApp();
@@ -403,7 +415,7 @@ async function uiTests() {
     click('[data-go="settings"]');
     await waitFor(() => $('.screen-settings'), 2000, 'ayarlar 2');
     ok($('[data-time="90"]').classList.contains('active') && $('[data-out="rounds"]').textContent === '3', 'Sayfa yenilenince ayarlar korunuyor');
-    for (let i = 0; i < 15; i++) click('.stepper[data-key="passes"] [data-step="-1"]');
+    for (let i = 0; i < 35; i++) click('.stepper[data-key="passes"] [data-step="-1"]');
     ok($('[data-out="passes"]').textContent === '0', 'Pas hakkı en az 0');
     click('[data-action="back"]');
     await waitFor(() => $('.modal-overlay'), 2000, 'ayar uyarısı');
