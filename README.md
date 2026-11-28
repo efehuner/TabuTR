@@ -18,7 +18,7 @@ Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duyma
   - **Varsayılan Kelimeler:** Günlük hayat, yiyecek & içecek, doğa & hayvanlar, bilim & teknoloji, meslekler, coğrafya ve genel kültür kategorilerinden **221 hazır Türkçe Tabu kartı** (her kartta 1 ana kelime + 5 yasaklı kelime).
   - **Kendi Kelimelerim:** Kullanıcıya özel kelime seti oluşturma, ekleme, düzenleme ve silme.
   - **Karışık Mod:** Varsayılan ve özel kelimeleri birlikte kullanabilme.
-  - **Minimum Kelime Koruması:** Varsayılan sette en az 20, özel sette en az 10 kelime sınırı korunur; sınırın altına silme engellenir ve oyun başlatılırken yeterlilik kontrol edilir.
+  - **Minimum Kelime Koruması:** Oyun başlatılırken seçilen setin yeterliliği kontrol edilir (varsayılan sette en az 20, özel sette en az 10 kelime). Kullanıcı istediği kelimeyi silebilir; ancak kelime sayısı sınırın altındaysa oyun başlatılamaz ve uyarı gösterilir.
 - **Akıllı Kelime Karıştırma:**
   - Her yeni oyunda kelimeler Fisher–Yates algoritmasıyla karıştırılır.
   - Aynı oyun içinde gösterilen kelimeler tekrar etmez; havuz bittiğinde yeniden karıştırılır.

@@ -1,6 +1,6 @@
 /** Kelime setleri: genel bakış, düzenleyici ve hatalı kelime bildirimleri. */
 import { navigate } from '../router.js';
-import { headerHTML, openModal, confirmDialog, alertDialog, toast } from '../ui.js';
+import { headerHTML, openModal, confirmDialog, toast } from '../ui.js';
 import { getWords, saveWords, getReports, clearReports } from '../storage.js';
 import { getBuiltInWords } from '../data/defaultWords.js';
 import { MIN_WORDS, TABOO_COUNT, SET_LABELS, REPORT_REASONS } from '../config.js';
@@ -159,9 +159,7 @@ export function renderWordEditor(view, { type = 'default' } = {}) {
     dirtyEl.classList.toggle('hidden', !isDirty());
     hintEl.textContent = draft.length < min
       ? `⚠️ Bu set ile oynamak için en az ${min} kelime gerekli (${min - draft.length} kelime daha ekleyin).`
-      : draft.length === min
-        ? `ℹ️ Minimum kelime sayısındasınız; silme yapabilmek için önce yeni kelime ekleyin.`
-        : '';
+      : '';
 
     const q = norm(query);
     const items = draft
@@ -224,13 +222,6 @@ export function renderWordEditor(view, { type = 'default' } = {}) {
     } else if (delId) {
       const item = draft.find((w) => w.id === delId);
       if (!item) return;
-      if (draft.length <= min) {
-        await alertDialog({
-          title: 'Silme işlemi yapılamaz',
-          message: `Bu sette en az ${min} kelime bulunmalıdır. Şu anda ${draft.length} kelime var. Bir kelimeyi silmeden önce yeni bir kelime ekleyin veya mevcut kelimeyi düzenleyin.`,
-        });
-        return;
-      }
       const ok = await confirmDialog({
         title: 'Kelimeyi sil',
         message: `"${item.word}" kartını silmek istediğinize emin misiniz?`,

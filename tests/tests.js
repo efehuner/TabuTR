@@ -348,9 +348,9 @@ async function uiTests() {
     click('.modal-actions .btn:first-child');
     await sleep(20);
     click($$('[data-del]')[0]);
-    await waitFor(() => $('.modal-overlay'), 2000, 'minimum uyarısı');
-    ok($('.modal-header h2').textContent.includes('yapılamaz') && $('.modal-body').textContent.includes('en az 10'), 'Minimum sayıdayken silme engelleniyor (Türkçe uyarı)');
+    await waitFor(() => $('.modal-overlay'), 2000, 'silme onayı (sınır altı)');
     await closeModal();
+    ok($$('.word-item').length === 9 && $('[data-hint]').textContent.includes('en az 10 kelime'), 'Minimum sayının altına düşse de kelime silinebiliyor ve uyarı gösteriliyor');
     await addWord('Özel11', ['a', 'b', 'c', 'd', 'e']);
     const firstId = $$('[data-edit]')[0].dataset.edit;
     click(`[data-edit="${firstId}"]`);
@@ -362,7 +362,8 @@ async function uiTests() {
     click($$('[data-del]')[1]);
     await waitFor(() => $('.modal-overlay'), 2000, 'silme onayı');
     await closeModal();
-    ok($$('.word-item').length === 10, 'Minimumun üzerindeyken silme çalışıyor');
+    ok($$('.word-item').length === 9, 'Silme sonrası kelime sayısı doğru güncelleniyor');
+    await addWord('Özel12', ['a', 'b', 'c', 'd', 'e']);
     click('[data-action="save"]');
     await waitFor(() => $('.screen-wordsets'), 2000, 'kaydet sonrası');
     ok(LS('words.custom').length === 10, 'Kaydet ile kelimeler kalıcı saklandı ve set ekranına dönüldü');
