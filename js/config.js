@@ -44,3 +44,23 @@ export const SET_LABELS = {
   custom: 'Kendi Kelimelerim',
   mixed: 'Karışık (İkisi Birden)',
 };
+
+export const DIFFICULTIES = [
+  { id: 'easy', label: 'Kolay', short: 'Kolay' },
+  { id: 'medium', label: 'Orta', short: 'Orta' },
+  { id: 'hard', label: 'Zor', short: 'Zor' },
+  { id: 'very_hard', label: 'Çok Zor', short: 'Çok Zor' },
+];
+
+export const DIFFICULTY_MAP = Object.fromEntries(DIFFICULTIES.map((d) => [d.id, d]));
+
+export const SET_COLORS = [
+  '#e11d48',
+  '#7c3aed',
+  '#0891b2',
+  '#059669',
+  '#d97706',
+  '#db2777',
+  '#4f46e5',
+  '#0d9488',
+];

@@ -1,6 +1,8 @@
 /* TabuTR – Tarayıcı içi otomatik testler (birim + arayüz akışı). */
 import { TabuGame, PHASE } from '../js/game.js';
-import { getBuiltInWords } from '../js/data/defaultWords.js';
+import { getBuiltInWords, BUILT_IN_COUNTS_BY_DIFFICULTY } from '../js/data/defaultWords.js';
+import { parseBulkText, parseImportJSON } from '../js/bulkParser.js';
+import { getCustomSets, createCustomSet, updateCustomSet, deleteCustomSet } from '../js/storage.js';
 
 const out = document.getElementById('results');
 const lines = [];
@@ -27,13 +29,69 @@ function newGame({ blue = ['A', 'B', 'C'], red = ['X', 'Y'], rounds = 6, passes 
 function unitTests() {
   // Veri seti
   const data = getBuiltInWords();
-  ok(data.length >= 200, `Varsayılan veri seti en az 200 kart içeriyor (${data.length})`);
-  ok(data.every((w) => w.word && w.taboo.length === 5 && w.taboo.every((t) => t.trim())), 'Her kartta ana kelime + 5 yasaklı kelime var');
+  ok(data.length === 3000, `Varsayılan veri seti tam 3000 kart içeriyor (${data.length})`);
+  ok(
+    BUILT_IN_COUNTS_BY_DIFFICULTY.easy === 750 &&
+    BUILT_IN_COUNTS_BY_DIFFICULTY.medium === 750 &&
+    BUILT_IN_COUNTS_BY_DIFFICULTY.hard === 750 &&
+    BUILT_IN_COUNTS_BY_DIFFICULTY.very_hard === 750,
+    'Her zorluk seviyesinde (Kolay, Orta, Zor, Çok Zor) 750 kart var',
+  );
+  ok(data.every((w) => w.word && w.taboo.length === 5 && w.taboo.every((t) => t.trim()) && w.difficulty), 'Her kartta ana kelime + 5 yasaklı kelime + zorluk seviyesi var');
   const names = data.map((w) => w.word.toLocaleLowerCase('tr-TR'));
   const dups = names.filter((n, i) => names.indexOf(n) !== i);
   ok(dups.length === 0, `Varsayılan sette tekrar eden ana kelime yok ${dups.length ? '(' + dups.join(', ') + ')' : ''}`);
   const badTaboo = data.filter((w) => new Set(w.taboo.map((t) => t.toLocaleLowerCase('tr-TR'))).size !== 5 || w.taboo.some((t) => t.toLocaleLowerCase('tr-TR') === w.word.toLocaleLowerCase('tr-TR')));
   ok(badTaboo.length === 0, `Yasaklı kelimeler benzersiz ve ana kelimeden farklı ${badTaboo.map((w) => w.word).join(', ')}`);
+
+  // Toplu kelime ayrıştırıcı
+  const bulkInput = [
+    '# yorum satırı',
+    'Kütüphane: Kitap, Sessiz, Okumak, Raf, Ödünç [kolay]',
+    'Spotify; Müzik; Dinlemek; Podcast; Yeşil; Çalma Listesi; orta',
+    'Paradoks, Çelişki, Mantık, İmkansız, Döngü, Bulmaca, zor',
+    'Entropi\tDüzensizlik\tTermodinamik\tEnerji\tFizik\tSistem\tçok zor',
+    'Kütüphane: Tekrar, A, B, C, D',
+    'HatalıSatır: Eksik, Kelime',
+  ].join('\n');
+  const parsed = parseBulkText(bulkInput, { existingWords: [{ word: 'Mevcut' }] });
+  ok(parsed.valid.length === 4, `Toplu ayrıştırıcı 4 geçerli biçimi (:, ;, ,, sekme) tanıdı (${parsed.valid.length})`);
+  ok(
+    parsed.valid[0].difficulty === 'easy' &&
+    parsed.valid[1].difficulty === 'medium' &&
+    parsed.valid[2].difficulty === 'hard' &&
+    parsed.valid[3].difficulty === 'very_hard',
+    'Toplu ayrıştırıcı 4 zorluk etiketini de doğru atadı',
+  );
+  ok(parsed.duplicates.length === 1 && parsed.errors.length === 1, 'Toplu ayrıştırıcı tekrarları ve hatalı satırları ayırdı');
+
+  const jsonParsed = parseImportJSON(JSON.stringify({
+    name: 'Örnek JSON',
+    words: [['TestKelime', 'a', 'b', 'c', 'd', 'e', 'zor']],
+  }));
+  ok(jsonParsed.setName === 'Örnek JSON' && jsonParsed.valid.length === 1 && jsonParsed.valid[0].difficulty === 'hard', 'JSON set içe aktarma doğru çalışıyor');
+
+  // Çoklu özel set depolama + eski sürüm göçü
+  const storageBackup = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k.startsWith('tabutr.')) storageBackup[k] = localStorage.getItem(k);
+  }
+  Object.keys(storageBackup).forEach((k) => localStorage.removeItem(k));
+  try {
+    localStorage.setItem('tabutr.words.custom', JSON.stringify([{ id: 'old1', word: 'EskiKart', taboo: ['1', '2', '3', '4', '5'] }]));
+    const migrated = getCustomSets();
+    ok(migrated.length === 1 && migrated[0].words[0].word === 'EskiKart', 'Eski tekli özel kelime seti otomatik olarak çoklu set yapısına taşındı');
+    const s2 = createCustomSet({ name: 'İkinci Set', words: [] });
+    ok(getCustomSets().length === 2, 'Birden fazla özel set oluşturulabiliyor');
+    updateCustomSet(s2.id, { name: 'Güncel Set' });
+    ok(getCustomSets().find((s) => s.id === s2.id)?.name === 'Güncel Set', 'Özel set adı güncellenebiliyor');
+    deleteCustomSet(s2.id);
+    ok(getCustomSets().length === 1, 'Özel set silinebiliyor');
+  } finally {
+    Object.keys(localStorage).filter((k) => k.startsWith('tabutr.')).forEach((k) => localStorage.removeItem(k));
+    Object.entries(storageBackup).forEach(([k, v]) => localStorage.setItem(k, v));
+  }
 
   // Takım sırası & tur sayısı
   let g = newGame({ rounds: 5 });
@@ -217,13 +275,9 @@ async function uiTests() {
     blueName.value = 'Kartallar'; blueName.dispatchEvent(new W.Event('input'));
     ok(LS('teams.last').blue.name === 'Kartallar', 'Takım adı değiştirilebiliyor ve saklanıyor');
 
-    // Yetersiz kelimeli set
-    click('[data-set="custom"]');
-    click('[data-action="start"]');
-    await waitFor(() => $('.modal-overlay'), 2000, 'yetersiz kelime uyarısı');
-    ok($('.modal-body').textContent.includes('en az 10 kelime'), 'Yetersiz kelimeli setle oyun başlatılamıyor');
-    await closeModal();
-    click('[data-set="default"]');
+    // Zorluk filtresi & çoklu set seçimi kontrolü
+    ok($$('[data-diff-id]').length === 4, 'Kurulum ekranında 4 zorluk filtresi görünüyor');
+    ok($('[data-set-id="default"]').classList.contains('active'), 'Varsayılan set başlangıçta seçili');
 
     // ——— 1. sıra: Mavi ———
     click('[data-action="start"]');
@@ -237,6 +291,7 @@ async function uiTests() {
     click('[data-action="start"]');
     await waitFor(() => $('.screen-play'), 2000, 'oyun ekranı');
     ok($('[data-word]').textContent.length > 0 && $$('[data-taboo] li').length === 5, 'Kartta ana kelime ve 5 yasaklı kelime var');
+    ok(['Kolay', 'Orta', 'Zor', 'Çok Zor'].includes($('[data-card-diff]').textContent), 'Oyun kartında zorluk seviyesi rozeti gösteriliyor');
     const seenWords = new Set([$('[data-word]').textContent]);
     click('[data-answer="correct"]'); seenWords.add($('[data-word]').textContent);
     click('[data-answer="correct"]'); seenWords.add($('[data-word]').textContent);
@@ -323,10 +378,13 @@ async function uiTests() {
     speed = 50; await sleep(400); speed = 1;
     ok($('.screen-menu') && !$('.turn-over'), 'Çıkıştan sonra zamanlayıcı tamamen durdu');
 
-    // ——— Kelime setleri ———
+    // ——— Kelime setleri (çoklu set + toplu ekleme) ———
     click('[data-go="wordsets"]');
     await waitFor(() => $('.screen-wordsets'), 2000, 'kelime setleri');
-    click('[data-open="custom"]');
+    click('[data-action="new-set"]');
+    await waitFor(() => $('#set-meta-submit'), 2000, 'yeni set modalı');
+    $('.word-form input[name="name"]').value = 'Özel Set 1';
+    click('#set-meta-submit');
     await waitFor(() => $('.screen-wordeditor'), 2000, 'düzenleyici');
     const addWord = async (word, taboo) => {
       click('[data-action="add"]');
@@ -341,8 +399,19 @@ async function uiTests() {
     ok($('.word-form') && $('.form-error').textContent.length > 0, 'Eksik yasaklı kelimelerle kart eklenemiyor');
     click('.modal-actions .btn:first-child');
     await sleep(20);
-    for (let i = 1; i <= 10; i++) await addWord(`Özel${i}`, [`a${i}`, `b${i}`, `c${i}`, `d${i}`, `e${i}`]);
-    ok($$('.word-item').length === 10, 'Kendi kelimelerime 10 kelime eklendi');
+
+    // Toplu ekleme ile 10 kart birden ekle
+    click('[data-action="bulk"]');
+    await waitFor(() => $('[data-bulk-input]'), 2000, 'toplu ekleme modalı');
+    const bulkLines = Array.from({ length: 10 }, (_, idx) => `Özel${idx + 1}: a${idx + 1}, b${idx + 1}, c${idx + 1}, d${idx + 1}, e${idx + 1} [orta]`).join('\n');
+    const ta = $('[data-bulk-input]');
+    ta.value = bulkLines;
+    ta.dispatchEvent(new W.Event('input'));
+    ok($('[data-bulk-summary]').textContent.includes('10 eklenecek'), 'Toplu ekleme önizlemesi 10 geçerli kartı gösterdi');
+    click('#bulk-add-submit');
+    await waitFor(() => !$('.modal-overlay'), 2000, 'toplu modal kapanışı');
+    ok($$('.word-item').length === 10, 'Toplu ekleme ile 10 kelime tek seferde eklendi');
+
     await addWord('Özel1', ['x', 'y', 'z', 'q', 'w']);
     ok($('.form-error')?.textContent.includes('zaten'), 'Aynı ana kelime iki kez eklenemiyor');
     click('.modal-actions .btn:first-child');
@@ -366,15 +435,48 @@ async function uiTests() {
     await addWord('Özel12', ['a', 'b', 'c', 'd', 'e']);
     click('[data-action="save"]');
     await waitFor(() => $('.screen-wordsets'), 2000, 'kaydet sonrası');
-    ok(LS('words.custom').length === 10, 'Kaydet ile kelimeler kalıcı saklandı ve set ekranına dönüldü');
+    ok(LS('sets.custom').length === 1 && LS('sets.custom')[0].words.length === 10, 'Kaydet ile özel set ve 10 kelime kalıcı saklandı');
 
-    // Varsayılan set: düzenle + kaydetmeden çıkış uyarısı
+    // İkinci özel set oluştur
+    click('[data-action="new-set"]');
+    await waitFor(() => $('#set-meta-submit'), 2000, '2. set modalı');
+    $('.word-form input[name="name"]').value = 'Özel Set 2';
+    click('#set-meta-submit');
+    await waitFor(() => $('.screen-wordeditor'), 2000, '2. set düzenleyici');
+    await addWord('İkinciSetKart', ['u', 'v', 'y', 'z', 'w']);
+    click('[data-action="save"]');
+    await waitFor(() => $('.screen-wordsets'), 2000, '2. set kaydet sonrası');
+    ok(LS('sets.custom').length === 2, 'Birden fazla özel kelime seti eklenebiliyor');
+
+    // Kurulumda yetersiz özel set seçimi & çoklu set seçimi
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+    click('[data-go="setup"]');
+    await waitFor(() => $('.screen-setup'), 2000, 'kurulum çoklu set');
+    const custom2Id = LS('sets.custom')[1].id;
+    click(`[data-set-id="${custom2Id}"]`);
+    click('[data-set-id="default"]');
+    click('[data-action="start"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'yetersiz kelime uyarısı');
+    ok($('.modal-body').textContent.includes('en az 10 kelime'), 'Yetersiz kelimeli özel setle oyun başlatılamıyor');
+    await closeModal();
+    click('[data-set-id="default"]');
+    click(`[data-set-id="${custom2Id}"]`);
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+
+    // Varsayılan set: 3000 kart sayfalama, zorluk filtresi, arama + kaydetmeden çıkış uyarısı
+    click('[data-go="wordsets"]');
+    await waitFor(() => $('.screen-wordsets'), 2000, 'setler');
     click('[data-open="default"]');
     await waitFor(() => $('.screen-wordeditor'), 2000, 'varsayılan düzenleyici');
-    const defCount = $$('.word-item').length;
-    ok(defCount >= 200, 'Varsayılan kelime listesi görüntüleniyor');
-    const search = $('.search'); search.value = 'deniz'; search.dispatchEvent(new W.Event('input'));
-    ok($$('.word-item').length >= 1 && $$('.word-item').length < defCount, 'Kelime arama çalışıyor');
+    ok($('[data-count]').textContent.includes('3000'), 'Varsayılan sette 3000 kart gösteriliyor');
+    ok($$('.word-item').length === 80 && !$('.load-more-wrap').classList.contains('hidden'), 'Varsayılan liste sayfalama ile hızlı açılıyor (ilk 80 kart)');
+    click('[data-filter-diff="hard"]');
+    ok($$('.word-item .diff-badge').every((b) => b.textContent === 'Zor'), 'Düzenleyicide zorluk filtresi çalışıyor');
+    click('[data-filter-diff="all"]');
+    const search = $('.search'); search.value = 'einstein'; search.dispatchEvent(new W.Event('input'));
+    ok($$('.word-item').length >= 1 && $$('.word-item').length < 80, 'Kelime arama çalışıyor');
     click($$('[data-del]')[0]);
     await waitFor(() => $('.modal-overlay'), 2000, 'silme onayı');
     await closeModal();
@@ -424,7 +526,7 @@ async function uiTests() {
     await waitFor(() => $('.screen-menu'), 2000, 'menü');
     click('[data-go="wordsets"]');
     await waitFor(() => $('.screen-wordsets'), 2000, 'setler');
-    ok($('[data-open="custom"] .badge').textContent.includes('10'), 'Sayfa yenilenince özel kelimeler korunuyor');
+    ok($$('.set-custom-card').length === 2, 'Sayfa yenilenince çoklu özel setler korunuyor');
     click('[data-open-reports]');
     await waitFor(() => $('.screen-reports'), 2000, 'bildirimler');
     ok($$('.report-item').length === 1, 'Bildirimler listeleniyor');

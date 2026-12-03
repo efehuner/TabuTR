@@ -2,23 +2,43 @@
  * TabuTR – Kalıcı veri katmanı (LocalStorage).
  * Bütün okuma/yazma işlemleri bu modül üzerinden yapılır.
  */
-import { DEFAULT_SETTINGS, DEFAULT_TEAMS, TIME_OPTIONS, ROUND_LIMITS, PASS_LIMITS } from './config.js';
+import {
+  DEFAULT_SETTINGS,
+  DEFAULT_TEAMS,
+  TIME_OPTIONS,
+  ROUND_LIMITS,
+  PASS_LIMITS,
+  DIFFICULTIES,
+  DIFFICULTY_MAP,
+  SET_COLORS,
+} from './config.js';
 import { getBuiltInWords } from './data/defaultWords.js';
-import { clamp, deepClone } from './utils.js';
+import { clamp, deepClone, uid } from './utils.js';
 
 const PREFIX = 'tabutr.';
 const KEYS = {
   settings: 'settings',
   defaultWords: 'words.default',
-  customWords: 'words.custom',
+  customWords: 'words.custom', // Eski tekli özel set (otomatik göç için okunur)
+  customSets: 'sets.custom',
   history: 'history',
   reports: 'reports',
   teams: 'teams.last',
   seen: 'words.seen',
   wordSet: 'wordset.last',
+  selectedSets: 'wordsets.selected',
+  selectedDifficulties: 'difficulties.last',
 };
 
 let memoryFallback = {};
+
+function hasKey(key) {
+  try {
+    return localStorage.getItem(PREFIX + key) !== null;
+  } catch {
+    return key in memoryFallback;
+  }
+}
 
 function read(key, fallback) {
   try {
@@ -55,27 +75,163 @@ export function saveSettings(settings) {
 }
 
 /* ——— Kelime setleri ——— */
-function sanitizeWords(list) {
+export function sanitizeWords(list) {
   if (!Array.isArray(list)) return [];
   return list
     .filter((w) => w && typeof w.word === 'string' && Array.isArray(w.taboo))
-    .map((w) => ({ id: String(w.id), word: w.word, taboo: w.taboo.slice(0, 5).map(String) }));
+    .map((w) => ({
+      id: String(w.id || uid('w')),
+      word: w.word,
+      taboo: w.taboo.slice(0, 5).map(String),
+      difficulty: w.difficulty && DIFFICULTY_MAP[w.difficulty] ? w.difficulty : null,
+    }));
 }
 
-/** type: 'default' | 'custom' */
+/** type: 'default' | 'custom' (geriye dönük uyumluluk dahil) */
 export function getWords(type) {
   if (type === 'default') {
     const stored = read(KEYS.defaultWords, null);
     return stored ? sanitizeWords(stored) : getBuiltInWords();
   }
-  return sanitizeWords(read(KEYS.customWords, []));
+  const sets = getCustomSets();
+  return sets[0]?.words ? sanitizeWords(sets[0].words) : [];
 }
 export function saveWords(type, list) {
-  return write(type === 'default' ? KEYS.defaultWords : KEYS.customWords, list);
+  if (type === 'default') return write(KEYS.defaultWords, list);
+  const sets = getCustomSets();
+  if (sets.length) {
+    sets[0].words = sanitizeWords(list);
+    return saveCustomSets(sets);
+  }
+  createCustomSet({ name: 'Kendi Kelimelerim', words: sanitizeWords(list) });
+  return true;
 }
 export function resetDefaultWords() {
   try { localStorage.removeItem(PREFIX + KEYS.defaultWords); } catch { /* yok say */ }
   delete memoryFallback[KEYS.defaultWords];
+}
+
+/* ——— Çoklu özel kelime setleri ——— */
+function sanitizeSet(raw, idx = 0) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = String(raw.name || '').trim() || `Özel Set ${idx + 1}`;
+  return {
+    id: String(raw.id || uid('set')),
+    name,
+    description: typeof raw.description === 'string' ? raw.description.trim() : '',
+    color: SET_COLORS.includes(raw.color) ? raw.color : SET_COLORS[idx % SET_COLORS.length],
+    createdAt: Number(raw.createdAt) || Date.now(),
+    words: sanitizeWords(raw.words),
+  };
+}
+
+export function getCustomSets() {
+  if (!hasKey(KEYS.customSets)) {
+    // Eski tekli özel kelime setini otomatik olarak çoklu set yapısına geçir
+    const legacy = sanitizeWords(read(KEYS.customWords, []));
+    if (legacy.length > 0) {
+      const migrated = [{
+        id: 'custom-legacy',
+        name: 'Kendi Kelimelerim',
+        description: 'Önceki sürümden aktarılan özel kelime setiniz.',
+        color: SET_COLORS[0],
+        createdAt: Date.now(),
+        words: legacy,
+      }];
+      write(KEYS.customSets, migrated);
+      return migrated;
+    }
+    return [];
+  }
+  const raw = read(KEYS.customSets, []);
+  if (!Array.isArray(raw)) return [];
+  return raw.map((s, i) => sanitizeSet(s, i)).filter(Boolean);
+}
+
+export function saveCustomSets(sets) {
+  const clean = (Array.isArray(sets) ? sets : []).map((s, i) => sanitizeSet(s, i)).filter(Boolean);
+  return write(KEYS.customSets, clean);
+}
+
+export function getCustomSet(id) {
+  return getCustomSets().find((s) => s.id === id) || null;
+}
+
+export function createCustomSet({ name, description = '', color = SET_COLORS[0], words = [] }) {
+  const sets = getCustomSets();
+  const created = sanitizeSet({
+    id: uid('set'),
+    name: String(name || '').trim() || `Özel Set ${sets.length + 1}`,
+    description,
+    color,
+    createdAt: Date.now(),
+    words,
+  }, sets.length);
+  sets.push(created);
+  saveCustomSets(sets);
+  return created;
+}
+
+export function updateCustomSet(id, patch) {
+  const sets = getCustomSets();
+  const idx = sets.findIndex((s) => s.id === id);
+  if (idx === -1) return null;
+  const current = sets[idx];
+  const updated = sanitizeSet({
+    ...current,
+    ...patch,
+    id: current.id,
+    words: patch.words !== undefined ? patch.words : current.words,
+  }, idx);
+  sets[idx] = updated;
+  saveCustomSets(sets);
+  return updated;
+}
+
+export function deleteCustomSet(id) {
+  const sets = getCustomSets().filter((s) => s.id !== id);
+  saveCustomSets(sets);
+  const selected = getSelectedSetIds().filter((sid) => sid !== id);
+  saveSelectedSetIds(selected.length ? selected : ['default']);
+  return sets;
+}
+
+/* ——— Seçili setler & zorluk seviyeleri ——— */
+export function getSelectedSetIds() {
+  const customIds = new Set(getCustomSets().map((s) => s.id));
+  const isValid = (id) => id === 'default' || customIds.has(id);
+
+  if (!hasKey(KEYS.selectedSets)) {
+    const legacy = read(KEYS.wordSet, 'default');
+    const firstCustom = getCustomSets()[0]?.id;
+    let initial = ['default'];
+    if (legacy === 'custom' && firstCustom) initial = [firstCustom];
+    else if (legacy === 'mixed') initial = ['default', ...customIds];
+    return initial;
+  }
+
+  const raw = read(KEYS.selectedSets, ['default']);
+  const filtered = (Array.isArray(raw) ? raw : []).filter(isValid);
+  return filtered.length ? [...new Set(filtered)] : ['default'];
+}
+
+export function saveSelectedSetIds(ids) {
+  const clean = Array.isArray(ids) ? [...new Set(ids.map(String))] : ['default'];
+  return write(KEYS.selectedSets, clean.length ? clean : ['default']);
+}
+
+export function getSelectedDifficulties() {
+  const validIds = new Set(DIFFICULTIES.map((d) => d.id));
+  const raw = read(KEYS.selectedDifficulties, null);
+  if (!Array.isArray(raw)) return DIFFICULTIES.map((d) => d.id);
+  const filtered = raw.filter((d) => validIds.has(d));
+  return filtered.length ? [...new Set(filtered)] : DIFFICULTIES.map((d) => d.id);
+}
+
+export function saveSelectedDifficulties(list) {
+  const validIds = new Set(DIFFICULTIES.map((d) => d.id));
+  const clean = (Array.isArray(list) ? list : []).filter((d) => validIds.has(d));
+  return write(KEYS.selectedDifficulties, clean.length ? [...new Set(clean)] : DIFFICULTIES.map((d) => d.id));
 }
 
 /* ——— Kelime görülme kaydı (oyunlar arası farklı kelime önceliği) ——— */

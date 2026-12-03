@@ -1,8 +1,19 @@
-/** Oyun kurulumu: takımlar, oyuncular ve kelime seti seçimi. */
+/** Oyun kurulumu: takımlar, oyuncular, çoklu kelime seti ve zorluk seçimi. */
 import { navigate } from '../router.js';
 import { headerHTML, toast, alertDialog } from '../ui.js';
-import { getLastTeams, saveLastTeams, getSettings, getWords, getLastWordSet, saveLastWordSet, getSeenWords } from '../storage.js';
-import { MIN_WORDS, MIN_PLAYERS_PER_TEAM, SET_LABELS, DEFAULT_TEAMS } from '../config.js';
+import {
+  getLastTeams,
+  saveLastTeams,
+  getSettings,
+  getWords,
+  getCustomSets,
+  getSelectedSetIds,
+  saveSelectedSetIds,
+  getSelectedDifficulties,
+  saveSelectedDifficulties,
+  getSeenWords,
+} from '../storage.js';
+import { MIN_WORDS, MIN_PLAYERS_PER_TEAM, DEFAULT_TEAMS, DIFFICULTIES } from '../config.js';
 import { esc, norm } from '../utils.js';
 import { TabuGame } from '../game.js';
 
@@ -11,10 +22,16 @@ const MAX_NAME = 24;
 export function renderSetup(view) {
   const teams = getLastTeams();
   const settings = getSettings();
-  let wordSet = getLastWordSet();
-  const counts = { default: getWords('default').length, custom: getWords('custom').length };
-  counts.mixed = counts.default + counts.custom;
-  const minFor = (s) => (s === 'custom' ? MIN_WORDS.custom : MIN_WORDS.default);
+  const defaultWords = getWords('default');
+  const customSets = getCustomSets();
+
+  const allSets = [
+    { id: 'default', name: 'Varsayılan Kelimeler', color: '#2563eb', source: 'default', words: defaultWords },
+    ...customSets.map((s) => ({ id: s.id, name: s.name, color: s.color, source: 'custom', words: s.words })),
+  ];
+
+  let selectedSetIds = getSelectedSetIds();
+  let selectedDifficulties = getSelectedDifficulties();
 
   const teamPanel = (key) => `
     <section class="team-panel team-${key}" data-team="${key}">
@@ -39,12 +56,31 @@ export function renderSetup(view) {
       </div>
 
       <section class="card">
-        <h3 class="section-title">Kelime Seti</h3>
-        <div class="segmented wrap" role="radiogroup" aria-label="Kelime seti">
-          ${['default', 'custom', 'mixed'].map((s) => `
-            <button type="button" role="radio" class="seg" data-set="${s}">
-              ${SET_LABELS[s]} <small>(${counts[s]})</small>
-            </button>`).join('')}
+        <div class="section-head-row">
+          <h3 class="section-title">Kelime Setleri (Çoklu Seçim)</h3>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="manage-sets">📚 Setleri Yönet / Oluştur</button>
+        </div>
+        <div class="set-select-grid" role="group" aria-label="Kelime setleri">
+          ${allSets.map((s) => `
+            <button type="button" role="checkbox" class="set-select-card" data-set-id="${esc(s.id)}" style="--set-accent:${esc(s.color)}" aria-checked="false">
+              <div class="set-select-top">
+                <span class="set-color-dot" style="background:${esc(s.color)}"></span>
+                <span class="set-select-name">${esc(s.name)}</span>
+                <span class="set-check" aria-hidden="true">✓</span>
+              </div>
+              <span class="set-select-count">${s.words.length} kelime</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <h3 class="section-title diff-section-title">Zorluk Seviyesi</h3>
+        <div class="diff-filter-row" role="group" aria-label="Zorluk seviyesi">
+          ${DIFFICULTIES.map((d) => `
+            <button type="button" role="checkbox" class="diff-chip diff-${d.id}" data-diff-id="${d.id}" aria-checked="true">
+              <span class="diff-label">${d.label}</span>
+              <small data-diff-count="${d.id}">(0)</small>
+            </button>
+          `).join('')}
         </div>
         <p class="hint" data-set-hint></p>
       </section>
@@ -64,6 +100,31 @@ export function renderSetup(view) {
 
   const persist = () => saveLastTeams(teams);
 
+  const computePool = () => {
+    const activeSets = allSets.filter((s) => selectedSetIds.includes(s.id));
+    const diffSet = new Set(selectedDifficulties);
+    const diffCounts = { easy: 0, medium: 0, hard: 0, very_hard: 0 };
+    const seenNorm = new Set();
+    const pool = [];
+
+    for (const set of activeSets) {
+      for (const w of set.words) {
+        if (w.difficulty && w.difficulty in diffCounts) {
+          diffCounts[w.difficulty]++;
+        }
+        // Özel setlerde zorluk atanmamış kartlar (difficulty: null) her zorluk seçiminde dahil edilir
+        if (w.difficulty && !diffSet.has(w.difficulty)) continue;
+        const key = norm(w.word);
+        if (seenNorm.has(key)) continue;
+        seenNorm.add(key);
+        pool.push({ ...w, source: set.source, setName: set.name });
+      }
+    }
+
+    const minNeeded = selectedSetIds.includes('default') ? MIN_WORDS.default : MIN_WORDS.custom;
+    return { activeSets, diffCounts, pool, minNeeded };
+  };
+
   const renderPlayers = (key) => {
     const ul = view.querySelector(`[data-players="${key}"]`);
     const players = teams[key].players;
@@ -80,23 +141,37 @@ export function renderSetup(view) {
     ul.innerHTML = items + note;
   };
 
-  const renderSet = () => {
-    view.querySelectorAll('[data-set]').forEach((b) => {
-      const on = b.dataset.set === wordSet;
+  const renderPoolUI = () => {
+    const { activeSets, diffCounts, pool, minNeeded } = computePool();
+
+    view.querySelectorAll('[data-set-id]').forEach((b) => {
+      const on = selectedSetIds.includes(b.dataset.setId);
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', String(on));
     });
-    const need = minFor(wordSet);
+
+    view.querySelectorAll('[data-diff-id]').forEach((b) => {
+      const id = b.dataset.diffId;
+      const on = selectedDifficulties.includes(id);
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+      b.querySelector(`[data-diff-count="${id}"]`).textContent = `(${diffCounts[id]})`;
+    });
+
     const hint = view.querySelector('[data-set-hint]');
-    hint.textContent = counts[wordSet] < need
-      ? `⚠️ Bu sette ${counts[wordSet]} kelime var. Oynamak için en az ${need} kelime gerekli.`
-      : `✅ ${counts[wordSet]} kelime kullanılacak. Kelimeler her oyunda yeniden karıştırılır.`;
-    hint.classList.toggle('hint-warn', counts[wordSet] < need);
+    const setNames = activeSets.map((s) => s.name).join(' + ');
+    if (pool.length < minNeeded) {
+      hint.textContent = `⚠️ Seçili havuzda ${pool.length} kelime var. Oynamak için en az ${minNeeded} kelime gerekli.`;
+      hint.classList.add('hint-warn');
+    } else {
+      hint.textContent = `✅ ${pool.length} kelime havuzu hazır (${setNames}). Kelimeler her oyunda yeniden karıştırılır.`;
+      hint.classList.remove('hint-warn');
+    }
   };
 
   renderPlayers('blue');
   renderPlayers('red');
-  renderSet();
+  renderPoolUI();
 
   const allNames = () => [...teams.blue.players, ...teams.red.players].map(norm);
 
@@ -139,17 +214,47 @@ export function renderSetup(view) {
     });
   });
 
-  view.querySelectorAll('[data-set]').forEach((b) =>
-    b.addEventListener('click', () => { wordSet = b.dataset.set; saveLastWordSet(wordSet); renderSet(); }),
+  view.querySelectorAll('[data-set-id]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const id = b.dataset.setId;
+      if (selectedSetIds.includes(id)) {
+        if (selectedSetIds.length === 1) {
+          toast('En az bir kelime seti seçili olmalı.', 'error');
+          return;
+        }
+        selectedSetIds = selectedSetIds.filter((x) => x !== id);
+      } else {
+        selectedSetIds = [...selectedSetIds, id];
+      }
+      saveSelectedSetIds(selectedSetIds);
+      renderPoolUI();
+    }),
   );
 
+  view.querySelectorAll('[data-diff-id]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const id = b.dataset.diffId;
+      if (selectedDifficulties.includes(id)) {
+        if (selectedDifficulties.length === 1) {
+          toast('En az bir zorluk seviyesi seçili olmalı.', 'error');
+          return;
+        }
+        selectedDifficulties = selectedDifficulties.filter((x) => x !== id);
+      } else {
+        selectedDifficulties = [...selectedDifficulties, id];
+      }
+      saveSelectedDifficulties(selectedDifficulties);
+      renderPoolUI();
+    }),
+  );
+
+  view.querySelector('[data-action="manage-sets"]').addEventListener('click', () => navigate('wordsets'));
   view.querySelector('[data-action="settings"]').addEventListener('click', () => navigate('settings'));
   view.querySelectorAll('[data-action="back"], [data-action="back2"]').forEach((b) =>
     b.addEventListener('click', () => navigate('menu')),
   );
 
   view.querySelector('[data-action="start"]').addEventListener('click', async () => {
-    // Bekleyen (eklenmemiş) oyuncu adı varsa uyar
     const pending = [...view.querySelectorAll('.add-player input')].find((i) => i.value.trim());
     if (pending) {
       await alertDialog({ title: 'Eklenmemiş oyuncu', message: `"${pending.value.trim()}" adı yazıldı ama eklenmedi. Lütfen "Ekle" butonuna basın veya alanı temizleyin.` });
@@ -173,11 +278,12 @@ export function renderSetup(view) {
       });
       return;
     }
-    const need = minFor(wordSet);
-    if (counts[wordSet] < need) {
+
+    const { activeSets, pool, minNeeded } = computePool();
+    if (pool.length < minNeeded) {
       await alertDialog({
         title: 'Yetersiz kelime',
-        message: `"${SET_LABELS[wordSet]}" setinde ${counts[wordSet]} kelime var. Oyunu başlatmak için en az ${need} kelime gerekli. Kelime Setleri bölümünden kelime ekleyebilir veya başka bir set seçebilirsiniz.`,
+        message: `Seçili kelime havuzunda ${pool.length} kelime var. Oyunu başlatmak için en az ${minNeeded} kelime gerekli. Kelime Setleri bölümünden kelime ekleyebilir veya daha fazla set/zorluk seçebilirsiniz.`,
       });
       return;
     }
@@ -186,12 +292,13 @@ export function renderSetup(view) {
     teams.red.name = redName;
     persist();
 
-    const words = [];
-    if (wordSet === 'default' || wordSet === 'mixed') words.push(...getWords('default').map((w) => ({ ...w, source: 'default' })));
-    if (wordSet === 'custom' || wordSet === 'mixed') words.push(...getWords('custom').map((w) => ({ ...w, source: 'custom' })));
+    const diffNames = DIFFICULTIES.filter((d) => selectedDifficulties.includes(d.id)).map((d) => d.label);
+    const setSummary = activeSets.map((s) => s.name).join(' + ');
+    const diffSummary = diffNames.length === DIFFICULTIES.length ? 'Tüm Zorluklar' : diffNames.join(', ');
 
-    const game = new TabuGame({ teams, settings, words, seenIds: getSeenWords() });
-    game.wordSet = wordSet;
+    const game = new TabuGame({ teams, settings, words: pool, seenIds: getSeenWords() });
+    game.wordSet = selectedSetIds.join(',');
+    game.wordSetLabel = `${setSummary} (${diffSummary})`;
     navigate('turnintro', { game });
   });
 }

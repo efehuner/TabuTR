@@ -30,7 +30,7 @@ function showDetail(g) {
         <dt>Kazanan</dt><dd>${esc(winnerText(g))}</dd>
         <dt>Oynanan tur</dt><dd>${g.roundsPlayed}</dd>
         ${g.settings ? `<dt>Tur süresi</dt><dd>${g.settings.turnTime} sn</dd><dt>Pas hakkı</dt><dd>${g.settings.passes} / takım</dd>` : ''}
-        ${g.wordSet ? `<dt>Kelime seti</dt><dd>${esc(SET_LABELS[g.wordSet] || g.wordSet)}</dd>` : ''}
+        ${g.wordSetLabel || g.wordSet ? `<dt>Kelime seti</dt><dd>${esc(g.wordSetLabel || SET_LABELS[g.wordSet] || g.wordSet)}</dd>` : ''}
         ${g.bluePlayers ? `<dt class="txt-blue">${esc(g.blueName)}</dt><dd>${g.bluePlayers.map(esc).join(', ')}</dd>` : ''}
         ${g.redPlayers ? `<dt class="txt-red">${esc(g.redName)}</dt><dd>${g.redPlayers.map(esc).join(', ')}</dd>` : ''}
       </dl>

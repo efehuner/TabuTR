@@ -4,7 +4,7 @@ import { openModal, confirmDialog, toast } from '../ui.js';
 import { getSettings, addReport, addHistory, getSeenWords, saveSeenWords } from '../storage.js';
 import { PHASE } from '../game.js';
 import { CountdownTimer } from '../timer.js';
-import { WARNING_SECONDS, REPORT_REASONS } from '../config.js';
+import { WARNING_SECONDS, REPORT_REASONS, DIFFICULTY_MAP } from '../config.js';
 import { esc, uid } from '../utils.js';
 import { playWarning, playTimeUp, playGameOver, unlockAudio, vibrate } from '../sound.js';
 
@@ -36,7 +36,7 @@ function recordSeen(game) {
     poolIds.forEach((id) => set.delete(id));
     used.forEach((id) => set.add(id));
   }
-  saveSeenWords([...set].slice(-3000));
+  saveSeenWords([...set].slice(-5000));
 }
 
 async function confirmQuit(game) {
@@ -120,7 +120,10 @@ export function renderPlay(view, { game }) {
     </div>
 
     <div class="tabu-card card-${team.key}" data-card>
-      <button class="report-btn" type="button" data-action="report" title="Hatalı Kelime Bildir" aria-label="Hatalı Kelime Bildir">🚩 Bildir</button>
+      <div class="tabu-card-top">
+        <span class="card-diff hidden" data-card-diff></span>
+        <button class="report-btn" type="button" data-action="report" title="Hatalı Kelime Bildir" aria-label="Hatalı Kelime Bildir">🚩 Bildir</button>
+      </div>
       <div class="tabu-word" data-word></div>
       <ul class="tabu-list" data-taboo></ul>
     </div>
@@ -148,6 +151,15 @@ export function renderPlay(view, { game }) {
   const showWord = (w) => {
     if (!w) return;
     const card = $('[data-card]');
+    const diffEl = $('[data-card-diff]');
+    const diffInfo = w.difficulty && DIFFICULTY_MAP[w.difficulty];
+    if (diffInfo) {
+      diffEl.textContent = diffInfo.label;
+      diffEl.className = `card-diff diff-${diffInfo.id}`;
+    } else {
+      diffEl.textContent = '';
+      diffEl.className = 'card-diff hidden';
+    }
     $('[data-word]').textContent = w.word;
     $('[data-taboo]').innerHTML = w.taboo.map((t) => `<li>${esc(t)}</li>`).join('');
     card.classList.remove('flip');
@@ -195,8 +207,9 @@ export function renderPlay(view, { game }) {
     if (!w) return;
     const body = document.createElement('form');
     body.className = 'report-form';
+    const setLabel = w.setName || (w.source === 'custom' ? 'Özel Set' : 'Varsayılan Kelimeler');
     body.innerHTML = `
-      <p class="muted small">Kart: <b>${esc(w.word)}</b> (${w.source === 'custom' ? 'Kendi kelimelerim' : 'Varsayılan set'}). Bildirim oyunu ve süreyi etkilemez.</p>
+      <p class="muted small">Kart: <b>${esc(w.word)}</b> (${esc(setLabel)}). Bildirim oyunu ve süreyi etkilemez.</p>
       ${REPORT_REASONS.map((r, i) => `
         <label class="radio">
           <input type="radio" name="reason" value="${r.id}" ${i === 0 ? 'checked' : ''} />
@@ -213,6 +226,7 @@ export function renderPlay(view, { game }) {
         wordId: w.id,
         word: w.word,
         taboo: w.taboo.slice(),
+        setName: setLabel,
         reason,
         note: body.note.value.trim(),
         date: Date.now(),
@@ -348,6 +362,7 @@ export function renderResults(view, { game }) {
       bluePlayers: r.blue.players,
       redPlayers: r.red.players,
       wordSet: game.wordSet || 'default',
+      wordSetLabel: game.wordSetLabel || '',
       settings: { turnTime: game.settings.turnTime, passes: game.settings.passes },
       bluePassesLeft: game.teams[0].passesLeft,
       redPassesLeft: game.teams[1].passesLeft,
