@@ -6,7 +6,8 @@ import { PHASE } from '../game.js';
 import { CountdownTimer } from '../timer.js';
 import { WARNING_SECONDS, REPORT_REASONS, DIFFICULTY_MAP } from '../config.js';
 import { esc, uid } from '../utils.js';
-import { playWarning, playTimeUp, playGameOver, unlockAudio, vibrate } from '../sound.js';
+import { playWarning, playTimeUp, playGameOver, playCorrect, playGolden, playTaboo, playPass, unlockAudio, vibrate } from '../sound.js';
+import { launchConfetti } from '../confetti.js';
 
 /* ——— Ortak yardımcılar ——— */
 
@@ -17,7 +18,9 @@ function scoreboardHTML(game, activeIdx = null) {
         <div class="score score-${t.key} ${activeIdx === i ? 'active' : ''}">
           <span class="score-name">${esc(t.name)}</span>
           <span class="score-value" data-score="${t.key}">${t.score}</span>
-          <span class="score-pass">Pas: <b data-pass="${t.key}">${t.passesLeft}</b></span>
+          ${game.passMode === 'turn'
+            ? `<span class="score-pass">Tur Başına Pas: <b>${game.turnPasses}</b></span>`
+            : `<span class="score-pass">Pas: <b data-pass="${t.key}">${game.unlimitedPasses ? '∞' : t.passesLeft}</b></span>`}
         </div>`).join('')}
     </div>`;
 }
@@ -56,26 +59,32 @@ async function confirmQuit(game) {
 /* ═════════════ Oyuncu sırası ekranı ═════════════ */
 export function renderTurnIntro(view, { game }) {
   if (!game) return navigate('menu');
-  if (game.phase === PHASE.GAME_OVER || game.turnIndex >= game.totalTurns) {
+  if (game.phase === PHASE.GAME_OVER) {
     return navigate('results', { game });
   }
   const turn = game.prepareTurn();
+  if (!turn) return navigate('results', { game });
   const team = game.teams[turn.teamIndex];
+  const roundLabel = game.winMode === 'targetScore'
+    ? `Tur ${turn.round} · Hedef ${game.targetScore}`
+    : `Tur ${turn.round} / ${game.rounds}`;
 
   view.classList.add('turn-intro', `bg-${team.key}`);
   view.innerHTML = `
     <div class="intro-top">
       <button class="btn btn-ghost-light btn-sm" type="button" data-action="quit">✕ Oyundan Çık</button>
-      <span class="round-pill">Tur ${turn.round} / ${game.rounds}</span>
+      <span class="round-pill">${roundLabel}</span>
     </div>
     <div class="intro-center">
       <div class="intro-team">${esc(team.name)}</div>
       <div class="intro-player">${esc(turn.player)}</div>
       <div class="intro-msg">Anlatma Sırası Sende!</div>
       <div class="intro-info">
-        <div><span>Kalan Tur</span><b>${game.remainingRounds}</b></div>
+        ${game.winMode === 'targetScore'
+          ? `<div><span>Hedef Puan</span><b>${game.targetScore}</b></div>`
+          : `<div><span>Kalan Tur</span><b>${game.remainingRounds}</b></div>`}
         <div><span>Süre</span><b>${game.settings.turnTime} sn</b></div>
-        <div><span>Takım Pas Hakkı</span><b>${team.passesLeft}</b></div>
+        <div><span>${game.passMode === 'turn' ? 'Tur Pas Hakkı' : 'Takım Pas Hakkı'}</span><b>${game.unlimitedPasses ? '∞' : (game.passMode === 'turn' ? game.turnPasses : team.passesLeft)}</b></div>
       </div>
       <button class="btn btn-start" type="button" data-action="start">▶ Başlat</button>
       <p class="intro-note">Telefonu anlatıcıya ver. Takım arkadaşların kartı görmesin!</p>
@@ -103,12 +112,17 @@ export function renderPlay(view, { game }) {
   const team = game.teams[turn.teamIndex];
   game.startTurn();
 
+  const roundPill = game.winMode === 'targetScore'
+    ? `Tur ${turn.round} · Hedef ${game.targetScore}`
+    : `Tur ${turn.round}/${game.rounds}`;
+  const tabooSub = game.tabooPenalty === 0 ? 'Ceza Yok' : `−${game.tabooPenalty} Puan`;
+
   view.classList.add('play', `play-${team.key}`);
   view.innerHTML = `
     <div class="play-top">
       <button class="btn btn-ghost btn-sm" type="button" data-action="quit">✕ Çık</button>
       <div class="play-who"><span class="team-dot dot-${team.key}"></span><b>${esc(turn.player)}</b> · ${esc(team.name)}</div>
-      <span class="round-pill dark">Tur ${turn.round}/${game.rounds}</span>
+      <span class="round-pill dark">${roundPill}</span>
     </div>
 
     <div class="timer" data-timer role="timer" aria-live="off">
@@ -121,7 +135,10 @@ export function renderPlay(view, { game }) {
 
     <div class="tabu-card card-${team.key}" data-card>
       <div class="tabu-card-top">
-        <span class="card-diff hidden" data-card-diff></span>
+        <div class="tabu-card-badges">
+          <span class="card-diff hidden" data-card-diff></span>
+          <span class="golden-badge hidden" data-golden-badge>⭐ ALTIN KART (+2)</span>
+        </div>
         <button class="report-btn" type="button" data-action="report" title="Hatalı Kelime Bildir" aria-label="Hatalı Kelime Bildir">🚩 Bildir</button>
       </div>
       <div class="tabu-word" data-word></div>
@@ -135,9 +152,9 @@ export function renderPlay(view, { game }) {
     </div>
 
     <div class="answer-buttons" data-answers>
-      <button class="btn btn-taboo" type="button" data-answer="taboo">TABU<small>−1 Puan</small></button>
+      <button class="btn btn-taboo" type="button" data-answer="taboo">TABU<small>${tabooSub}</small></button>
       <button class="btn btn-pass" type="button" data-answer="pass">PAS<small data-pass-left></small></button>
-      <button class="btn btn-correct" type="button" data-answer="correct">DOĞRU<small>+1 Puan</small></button>
+      <button class="btn btn-correct" type="button" data-answer="correct">DOĞRU<small data-correct-pts>+1 Puan</small></button>
     </div>
 
     ${scoreboardHTML(game, turn.teamIndex)}
@@ -152,6 +169,7 @@ export function renderPlay(view, { game }) {
     if (!w) return;
     const card = $('[data-card]');
     const diffEl = $('[data-card-diff]');
+    const goldEl = $('[data-golden-badge]');
     const diffInfo = w.difficulty && DIFFICULTY_MAP[w.difficulty];
     if (diffInfo) {
       diffEl.textContent = diffInfo.label;
@@ -160,6 +178,9 @@ export function renderPlay(view, { game }) {
       diffEl.textContent = '';
       diffEl.className = 'card-diff hidden';
     }
+    card.classList.toggle('golden', Boolean(w.isGolden));
+    goldEl.classList.toggle('hidden', !w.isGolden);
+    $('[data-correct-pts]').textContent = w.isGolden ? '+2 Puan' : '+1 Puan';
     $('[data-word]').textContent = w.word;
     $('[data-taboo]').innerHTML = w.taboo.map((t) => `<li>${esc(t)}</li>`).join('');
     card.classList.remove('flip');
@@ -170,12 +191,15 @@ export function renderPlay(view, { game }) {
   const updateUI = () => {
     game.teams.forEach((t) => {
       $(`[data-score="${t.key}"]`).textContent = t.score;
-      $(`[data-pass="${t.key}"]`).textContent = t.passesLeft;
+      const passEl = $(`[data-pass="${t.key}"]`);
+      if (passEl) passEl.textContent = game.unlimitedPasses ? '∞' : t.passesLeft;
     });
     $('[data-stat="correct"]').textContent = turn.correct;
     $('[data-stat="taboo"]').textContent = turn.taboo;
     $('[data-stat="pass"]').textContent = turn.pass;
-    $('[data-pass-left]').textContent = `Kalan: ${team.passesLeft}`;
+    $('[data-pass-left]').textContent = game.unlimitedPasses
+      ? 'Sınırsız'
+      : (game.passMode === 'turn' ? `Bu tur: ${turn.passesLeft}` : `Kalan: ${team.passesLeft}`);
     $('[data-answer="pass"]').disabled = !game.canPass();
   };
 
@@ -187,13 +211,19 @@ export function renderPlay(view, { game }) {
     const btn = e.target.closest('[data-answer]');
     if (!btn || btn.disabled || game.phase !== PHASE.PLAYING) return;
     const kind = btn.dataset.answer;
+    const wasGolden = Boolean(game.currentWord?.isGolden);
     const next = game[kind]();
     if (!next) {
       if (kind === 'pass') toast('Takımınızın pas hakkı kalmadı.', 'error');
       return;
     }
+    if (settings.actionSounds) {
+      if (kind === 'correct') (wasGolden ? playGolden : playCorrect)();
+      else if (kind === 'taboo') playTaboo();
+      else playPass();
+    }
     if (settings.vibration) {
-      if (kind === 'correct') vibrate(20);
+      if (kind === 'correct') vibrate(wasGolden ? [25, 25, 25] : 20);
       else if (kind === 'taboo') vibrate([35, 35, 35]);
       else vibrate(15);
     }
@@ -298,6 +328,11 @@ export function renderPlay(view, { game }) {
 
     const last = phase === PHASE.GAME_OVER;
     const nextTeam = game.teams[game.activeTeamIndex];
+    const nextMsg = last
+      ? 'Oyun tamamlandı! Sonuçları görmek için devam edin.'
+      : (game.winMode === 'targetScore'
+        ? `Sıradaki: <b class="txt-${nextTeam.key}">${esc(nextTeam.name)}</b> · Hedef: ${game.targetScore} puan`
+        : `Sıradaki: <b class="txt-${nextTeam.key}">${esc(nextTeam.name)}</b> · Kalan tur: ${game.remainingRounds}`);
     $('[data-turnover]').innerHTML = `
       <div class="turn-over">
         <div class="turn-over-box">
@@ -308,7 +343,7 @@ export function renderPlay(view, { game }) {
             <span class="pill-mid">${turn.pass} pas</span>
           </p>
           ${scoreboardHTML(game)}
-          <p class="next-info">${last ? 'Tüm turlar tamamlandı! Sonuçları görmek için devam edin.' : `Sıradaki: <b class="txt-${nextTeam.key}">${esc(nextTeam.name)}</b> · Kalan tur: ${game.remainingRounds}`}</p>
+          <p class="next-info">${nextMsg}</p>
           <div class="turn-over-actions">
             <button class="btn btn-secondary" type="button" data-action="exit">Çıkış</button>
             <button class="btn btn-primary btn-lg" type="button" data-action="continue">${last ? 'Sonuçları Gör' : 'Devam Et'}</button>
@@ -363,11 +398,25 @@ export function renderResults(view, { game }) {
       redPlayers: r.red.players,
       wordSet: game.wordSet || 'default',
       wordSetLabel: game.wordSetLabel || '',
-      settings: { turnTime: game.settings.turnTime, passes: game.settings.passes },
+      settings: {
+        turnTime: game.settings.turnTime,
+        passMode: game.passMode,
+        passes: game.settings.passes,
+        turnPasses: game.turnPasses,
+        unlimitedPasses: game.unlimitedPasses,
+        winMode: game.winMode,
+        targetScore: game.targetScore,
+      },
       bluePassesLeft: game.teams[0].passesLeft,
       redPassesLeft: game.teams[1].passesLeft,
       turns: game.log.map((t) => ({
-        round: t.round, team: t.teamKey, player: t.player, correct: t.correct, taboo: t.taboo, pass: t.pass,
+        round: t.round,
+        team: t.teamKey,
+        player: t.player,
+        correct: t.correct,
+        taboo: t.taboo,
+        pass: t.pass,
+        points: t.points,
       })),
     });
     recordSeen(game);
@@ -386,7 +435,7 @@ export function renderResults(view, { game }) {
     const prev = playerStats.get(t.player) || { name: t.player, team: t.teamKey, correct: 0, taboo: 0, net: 0 };
     prev.correct += t.correct;
     prev.taboo += t.taboo;
-    prev.net += t.correct - t.taboo;
+    prev.net += Number.isFinite(t.points) ? t.points : (t.correct - t.taboo);
     playerStats.set(t.player, prev);
   }
   const mvp = [...playerStats.values()].sort((a, b) => (b.net - a.net) || (b.correct - a.correct))[0];
@@ -431,4 +480,8 @@ export function renderResults(view, { game }) {
 
   view.querySelector('[data-action="menu"]').addEventListener('click', () => navigate('menu'));
   view.querySelector('[data-action="again"]').addEventListener('click', () => navigate('setup'));
+
+  if (winnerKey !== 'draw') {
+    return launchConfetti(view);
+  }
 }

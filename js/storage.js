@@ -7,7 +7,12 @@ import {
   DEFAULT_TEAMS,
   TIME_OPTIONS,
   ROUND_LIMITS,
+  TARGET_SCORE_LIMITS,
   PASS_LIMITS,
+  TURN_PASS_LIMITS,
+  PASS_MODES,
+  TABOO_PENALTIES,
+  THEME_OPTIONS,
   DIFFICULTIES,
   DIFFICULTY_MAP,
   SET_COLORS,
@@ -63,11 +68,24 @@ function write(key, value) {
 
 /* ——— Ayarlar ——— */
 export function getSettings() {
-  const s = { ...DEFAULT_SETTINGS, ...read(KEYS.settings, {}) };
+  const stored = read(KEYS.settings, {});
+  const s = { ...DEFAULT_SETTINGS, ...stored };
+  s.winMode = s.winMode === 'targetScore' ? 'targetScore' : 'rounds';
   if (!TIME_OPTIONS.includes(Number(s.turnTime))) s.turnTime = DEFAULT_SETTINGS.turnTime;
   s.rounds = clamp(Number(s.rounds) || DEFAULT_SETTINGS.rounds, ROUND_LIMITS.min, ROUND_LIMITS.max);
+  s.targetScore = clamp(Number(s.targetScore) || DEFAULT_SETTINGS.targetScore, TARGET_SCORE_LIMITS.min, TARGET_SCORE_LIMITS.max);
+  if (!PASS_MODES.includes(stored.passMode)) {
+    s.passMode = stored.unlimitedPasses ? 'unlimited' : DEFAULT_SETTINGS.passMode;
+  }
   s.passes = clamp(Number.isFinite(Number(s.passes)) ? Number(s.passes) : DEFAULT_SETTINGS.passes, PASS_LIMITS.min, PASS_LIMITS.max);
-  for (const k of ['soundAlerts', 'visualWarning', 'endSound', 'vibration']) s[k] = Boolean(s[k]);
+  s.turnPasses = clamp(Number(s.turnPasses) || DEFAULT_SETTINGS.turnPasses, TURN_PASS_LIMITS.min, TURN_PASS_LIMITS.max);
+  const pen = Number(s.tabooPenalty);
+  s.tabooPenalty = TABOO_PENALTIES.includes(pen) ? pen : DEFAULT_SETTINGS.tabooPenalty;
+  if (!THEME_OPTIONS.includes(s.theme)) s.theme = DEFAULT_SETTINGS.theme;
+  for (const k of ['unlimitedPasses', 'goldenCards', 'soundAlerts', 'actionSounds', 'visualWarning', 'endSound', 'vibration']) {
+    s[k] = Boolean(s[k]);
+  }
+  s.unlimitedPasses = s.passMode === 'unlimited';
   return s;
 }
 export function saveSettings(settings) {

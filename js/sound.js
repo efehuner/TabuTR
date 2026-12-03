@@ -57,6 +57,40 @@ export function playGameOver() {
   } catch { /* yok say */ }
 }
 
+/** Doğru cevabı: neşeli iki notalı yükselen ses. */
+export function playCorrect() {
+  try {
+    tone(587, 0, 0.11, 0.08, 'sine');
+    tone(880, 0.07, 0.17, 0.085, 'sine');
+  } catch { /* yok say */ }
+}
+
+/** Altın kart doğru cevabı: parlak üç notalı ses. */
+export function playGolden() {
+  try {
+    tone(659, 0, 0.1, 0.08, 'sine');
+    tone(880, 0.07, 0.12, 0.085, 'sine');
+    tone(1175, 0.14, 0.24, 0.09, 'sine');
+  } catch { /* yok say */ }
+}
+
+/** Tabu (yanlış) cevabı: net ve belirgin çift tonlu buzzer. */
+export function playTaboo() {
+  try {
+    tone(310, 0, 0.16, 0.11, 'sawtooth');
+    tone(220, 0.13, 0.22, 0.12, 'sawtooth');
+    tone(155, 0.13, 0.22, 0.07, 'square');
+  } catch { /* yok say */ }
+}
+
+/** Pas cevabı: nötr kısa tık sesi. */
+export function playPass() {
+  try {
+    tone(440, 0, 0.08, 0.06, 'sine');
+    tone(392, 0.06, 0.09, 0.055, 'sine');
+  } catch { /* yok say */ }
+}
+
 /** Mobil cihazlarda kısa dokunsal titreşim geri bildirimi. */
 export function vibrate(pattern) {
   try {

@@ -7,6 +7,12 @@ import { renderSetup } from './screens/setup.js';
 import { renderTurnIntro, renderPlay, renderResults } from './screens/play.js';
 import { renderHistory } from './screens/history.js';
 import { initPWA } from './pwa.js';
+import { initTheme } from './theme.js';
+import { getSettings, getCustomSets, createCustomSet } from './storage.js';
+import { SET_COLORS } from './config.js';
+import { decodeSetFromCode } from './share.js';
+import { confirmDialog, toast } from './ui.js';
+import { norm, uid } from './utils.js';
 
 registerScreen('menu', renderMenu);
 registerScreen('goodbye', renderGoodbye);
@@ -20,8 +26,49 @@ registerScreen('play', renderPlay);
 registerScreen('results', renderResults);
 registerScreen('history', renderHistory);
 
+initTheme(() => getSettings().theme);
 initPWA();
 navigate('menu');
+
+async function handleShareHash() {
+  const hash = window.location.hash || '';
+  if (!hash.startsWith('#import=')) return;
+  const code = hash.slice('#import='.length);
+  try {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  } catch { /* yok say */ }
+  if (!code) return;
+
+  try {
+    const decoded = await decodeSetFromCode(code);
+    const ok = await confirmDialog({
+      title: 'Paylaşılan Kelime Seti',
+      message: `"${decoded.name}" setini (${decoded.words.length} kart) kendi özel setlerinize eklemek ister misiniz?`,
+      confirmLabel: 'Seti İçe Aktar',
+    });
+    if (!ok) return;
+
+    const existing = getCustomSets();
+    let finalName = decoded.name;
+    let i = 2;
+    while (existing.some((s) => norm(s.name) === norm(finalName))) {
+      finalName = `${decoded.name} (${i++})`;
+    }
+    const created = createCustomSet({
+      name: finalName,
+      description: decoded.description || '',
+      color: SET_COLORS.includes(decoded.color) ? decoded.color : SET_COLORS[existing.length % SET_COLORS.length],
+      words: decoded.words.map((w) => ({ id: uid('c'), ...w })),
+    });
+    toast(`"${created.name}" seti eklendi (${created.words.length} kart).`, 'success');
+    navigate('wordsets');
+  } catch (err) {
+    toast(err?.message || 'Paylaşılan set içe aktarılamadı.', 'error');
+  }
+}
+
+handleShareHash();
+window.addEventListener('hashchange', handleShareHash);
 
 // Android geri tuşu: Capacitor APK ve Web/PWA desteği
 const capApp = window.Capacitor?.Plugins?.App;

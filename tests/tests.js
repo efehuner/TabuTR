@@ -3,6 +3,7 @@ import { TabuGame, PHASE } from '../js/game.js';
 import { getBuiltInWords, BUILT_IN_COUNTS_BY_DIFFICULTY } from '../js/data/defaultWords.js';
 import { parseBulkText, parseImportJSON } from '../js/bulkParser.js';
 import { getCustomSets, createCustomSet, updateCustomSet, deleteCustomSet } from '../js/storage.js';
+import { encodeSetToCode, decodeSetFromCode } from '../js/share.js';
 
 const out = document.getElementById('results');
 const lines = [];
@@ -181,6 +182,100 @@ function unitTests() {
   let threwOne = false;
   try { newGame({ blue: ['Ali'], red: ['Can', 'Ece'] }); } catch { threwOne = true; }
   ok(threwOne, 'Takım başına 2 oyuncudan az (toplam 4 kişiden az) iken oyun başlatılamaz');
+
+  // Hedef puan modu
+  g = new TabuGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+    settings: { winMode: 'targetScore', targetScore: 2, passes: 1, turnTime: 60 },
+    words: makeWords(25),
+  });
+  g.prepareTurn(); g.startTurn();
+  g.correct(); g.correct(); // Mavi: 2 (hedefe ulaştı ama Kırmızı daha oynamadı)
+  ok(g.endTurn() === PHASE.TURN_OVER, 'Hedef puan modunda tur bitmeden (Kırmızı anlatmadan) oyun bitmez');
+  g.prepareTurn(); g.startTurn();
+  g.correct(); g.correct(); // Kırmızı: 2 (beraberlik → devam etmeli)
+  ok(g.endTurn() === PHASE.TURN_OVER, 'Hedef puanda beraberlik varsa oyun devam eder');
+  g.prepareTurn(); g.startTurn();
+  g.correct(); // Mavi: 3
+  g.endTurn();
+  g.prepareTurn(); g.startTurn();
+  ok(g.endTurn() === PHASE.GAME_OVER && g.getResult().winner === 'blue', 'Hedef puanda tam tur sonunda önde olan kazanır');
+
+  // Esnek tabu cezası, sınırsız pas ve altın kart
+  g = new TabuGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+    settings: { rounds: 2, passes: 0, unlimitedPasses: true, tabooPenalty: 2, goldenCards: true, turnTime: 60 },
+    words: makeWords(25),
+    rng: () => 0.01, // her kart altın kart olacak (< 0.15)
+  });
+  g.prepareTurn();
+  const firstCard = g.startTurn();
+  ok(firstCard.isGolden === true, 'Altın kart özelliği aktifken kart altın olarak işaretlenebiliyor');
+  g.correct();
+  ok(g.teams[0].score === 2, 'Altın kart doğru bilindiğinde +2 puan kazandırıyor');
+  g.taboo();
+  ok(g.teams[0].score === 0, 'Tabu cezası −2 puan olarak uygulanıyor');
+  ok(g.canPass() && g.pass() && g.pass(), 'Sınırsız pas aktifken pas hakkı 0 olsa bile pas geçilebiliyor');
+
+  // Tur başına pas modu (maksimum 7 sınırıyla)
+  g = new TabuGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+    settings: { rounds: 2, passMode: 'turn', turnPasses: 2, turnTime: 60 },
+    words: makeWords(25),
+  });
+  g.prepareTurn(); g.startTurn();
+  ok(g.pass() && g.pass() && g.pass() === null && !g.canPass(), 'Tur başına pas modunda belirlenen hak kadar pas geçilebilir');
+  g.endTurn();
+  g.prepareTurn(); g.startTurn();
+  ok(g.activePassesLeft === 2 && g.canPass(), 'Yeni turda pas hakkı sıfırlanır');
+  g.endTurn();
+  g.prepareTurn(); g.startTurn();
+  ok(g.activePassesLeft === 2 && g.canPass(), 'Mavi takımın yeni turunda pas hakkı tekrar 2 olur');
+
+  const gCapped = new TabuGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+    settings: { rounds: 1, passMode: 'turn', turnPasses: 15, turnTime: 60 },
+    words: makeWords(25),
+  });
+  ok(gCapped.turnPasses === 7, 'Tur başına pas hakkı en fazla 7 olarak sınırlandırılır');
+
+  // Ağırlıklı zorluk olasılığı (Kolay 35 / Orta 35 / Zor 20 / Çok Zor 10)
+  const mixedDeck = [
+    ...Array.from({ length: 150 }, (_, i) => ({ id: `e${i}`, word: `E${i}`, taboo: ['a', 'b', 'c', 'd', 'e'], difficulty: 'easy', source: 'default' })),
+    ...Array.from({ length: 150 }, (_, i) => ({ id: `m${i}`, word: `M${i}`, taboo: ['a', 'b', 'c', 'd', 'e'], difficulty: 'medium', source: 'default' })),
+    ...Array.from({ length: 150 }, (_, i) => ({ id: `h${i}`, word: `H${i}`, taboo: ['a', 'b', 'c', 'd', 'e'], difficulty: 'hard', source: 'default' })),
+    ...Array.from({ length: 150 }, (_, i) => ({ id: `v${i}`, word: `V${i}`, taboo: ['a', 'b', 'c', 'd', 'e'], difficulty: 'very_hard', source: 'default' })),
+  ];
+  const wg = newGame({ words: mixedDeck, rounds: 10 });
+  wg.prepareTurn();
+  const drawn = { easy: 0, medium: 0, hard: 0, very_hard: 0 };
+  let card = wg.startTurn();
+  for (let i = 0; i < 200; i++) {
+    drawn[card.difficulty]++;
+    card = wg.correct();
+  }
+  ok((drawn.easy + drawn.medium) > drawn.very_hard * 2, `Ağırlıklı dağılımda Kolay+Orta (${drawn.easy + drawn.medium}) Çok Zor (${drawn.very_hard}) kartlardan belirgin şekilde fazla`);
+}
+
+async function shareUnitTests() {
+  const sampleSet = {
+    name: 'Paylaşım Testi',
+    description: 'Açıklama',
+    color: '#7c3aed',
+    words: [
+      { word: 'Deneme', taboo: ['Bir', 'İki', 'Üç', 'Dört', 'Beş'], difficulty: 'hard' },
+    ],
+  };
+  const code = await encodeSetToCode(sampleSet);
+  ok(code.startsWith('T1:') || code.startsWith('T2:'), 'Set paylaşım kodu üretildi');
+  const decoded = await decodeSetFromCode(`https://example.com/#import=${code}`);
+  ok(
+    decoded.name === 'Paylaşım Testi' &&
+    decoded.words.length === 1 &&
+    decoded.words[0].word === 'Deneme' &&
+    decoded.words[0].difficulty === 'hard',
+    'Paylaşım bağlantısı/kodu hatasız çözümlendi',
+  );
 }
 
 /* ═══════════ Arayüz akış testleri ═══════════ */
@@ -242,6 +337,7 @@ async function uiTests() {
     ok(true, 'Uygulama açılınca ana menü görünüyor');
     const menuTexts = $$('.menu-buttons .btn').map((b) => b.textContent);
     ok(['Oyna', 'Kelime Setleri', 'Ayarlar', 'Oyun Geçmişi', 'Çıkış'].every((t) => menuTexts.some((m) => m.includes(t))), 'Ana menüde Oyna / Kelime Setleri / Ayarlar / Oyun Geçmişi / Çıkış var');
+    ok(!$('.menu-stats-pill') && !$('.menu-teams'), 'Ana menüde 3000 kart rozeti ve takım çipleri kaldırıldı');
 
     // Çıkış onayı
     click('[data-action="exit"]');
@@ -538,10 +634,28 @@ async function uiTests() {
     click('[data-action="back"]');
     await waitFor(() => $('.screen-menu'), 2000, 'menü');
 
-    // ——— Geçmiş ———
+    // ——— Koyu tema & yeni ayarlar ———
+    click('[data-go="settings"]');
+    await waitFor(() => $('.screen-settings'), 2000, 'ayarlar tema');
+    click('[data-theme-opt="dark"]');
+    ok(D.documentElement.dataset.theme === 'dark', 'Ayarlardan koyu tema anında uygulanıyor');
+    click('[data-action="save"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+    click('[data-go="settings"]');
+    await waitFor(() => $('.screen-settings'), 2000, 'ayarlar tema sıfırla');
+    click('[data-theme-opt="light"]');
+    click('[data-action="save"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+
+    // ——— Geçmiş & Liderlik Tablosu ———
     click('[data-go="history"]');
     await waitFor(() => $('.screen-history'), 2000, 'geçmiş');
     ok($$('.history-item').length === 1, 'Geçmiş oyunlar listeleniyor');
+    click('[data-history-tab="leaderboard"]');
+    await waitFor(() => $('.leader-grid'), 2000, 'liderlik tablosu');
+    ok($('.stats-grid').textContent.includes('Toplam Oyun') && $$('.leader-row').length >= 2, 'Liderlik tablosu ve oyuncu istatistikleri görüntüleniyor');
+    click('[data-history-tab="games"]');
+    await waitFor(() => $('.history-item'), 2000, 'oyunlar sekmesi');
     click('.history-item');
     await waitFor(() => $('.history-detail'), 2000, 'ayrıntı');
     ok($('.history-detail').textContent.includes('Kartallar') && $$('.turn-table tbody tr').length === 4, 'Geçmiş oyun ayrıntısı görüntüleniyor');
@@ -566,6 +680,7 @@ async function uiTests() {
 
 (async () => {
   try { unitTests(); } catch (e) { ok(false, 'Birim testi hatası: ' + e.message); }
+  try { await shareUnitTests(); } catch (e) { ok(false, 'Paylaşım testi hatası: ' + e.message); }
   await uiTests();
   out.innerHTML = lines.map((l) => `<span class="${l.startsWith('✔') ? 'pass' : 'fail'}">${l}</span>`).join('\n')
     + `\n\nSONUÇ: ${passed} başarılı, ${failed} başarısız\nTESTS_DONE`;

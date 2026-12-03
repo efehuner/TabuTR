@@ -2,7 +2,8 @@
 import { navigate } from '../router.js';
 import { confirmDialog } from '../ui.js';
 import { canInstall, promptInstall, onInstallAvailabilityChange } from '../pwa.js';
-import { getWords, getCustomSets } from '../storage.js';
+import { getSettings, saveSettings } from '../storage.js';
+import { applyTheme, resolveTheme } from '../theme.js';
 
 export async function confirmExit() {
   const ok = await confirmDialog({
@@ -24,23 +25,17 @@ export async function confirmExit() {
 }
 
 export function renderMenu(view) {
-  const defCount = getWords('default').length;
-  const customSets = getCustomSets();
-  const customWordsCount = customSets.reduce((sum, s) => sum + s.words.length, 0);
-  const totalWords = defCount + customWordsCount;
+  const currentTheme = resolveTheme(getSettings().theme);
 
   view.innerHTML = `
+    <button class="btn btn-menu theme-quick-btn" type="button" data-action="toggle-theme" aria-label="Temayı değiştir" title="Açık / Koyu Tema">
+      ${currentTheme === 'dark' ? '☀️ Açık' : '🌙 Koyu'}
+    </button>
     <div class="menu-wrap">
       <div class="logo" aria-label="TabuTR">
         <span class="logo-blue">Tabu</span><span class="logo-red">TR</span>
       </div>
       <p class="tagline">Anlat, bil, kazan! Yasaklı kelimelere dikkat.</p>
-      <div class="menu-stats-pill">
-        <span>✨ ${totalWords.toLocaleString('tr-TR')} Kart</span>
-        <span class="pill-sep">·</span>
-        <span>4 Zorluk</span>
-        ${customSets.length ? `<span class="pill-sep">·</span><span>${customSets.length} Özel Set</span>` : ''}
-      </div>
 
       <nav class="menu-buttons">
         <button class="btn btn-play btn-lg" data-go="setup" type="button">▶ Oyna</button>
@@ -50,12 +45,6 @@ export function renderMenu(view) {
         <button class="btn btn-menu btn-install hidden" data-action="install" type="button">📲 Uygulamayı Yükle</button>
         <button class="btn btn-menu btn-exit" data-action="exit" type="button">🚪 Çıkış</button>
       </nav>
-
-      <div class="menu-teams" aria-hidden="true">
-        <span class="chip chip-blue">Mavi Takım</span>
-        <span class="vs">VS</span>
-        <span class="chip chip-red">Kırmızı Takım</span>
-      </div>
     </div>`;
 
   view.querySelectorAll('[data-go]').forEach((b) =>
@@ -67,6 +56,16 @@ export function renderMenu(view) {
   refreshInstall();
   const off = onInstallAvailabilityChange(refreshInstall);
   installBtn.addEventListener('click', () => promptInstall());
+
+  const themeBtn = view.querySelector('[data-action="toggle-theme"]');
+  themeBtn.addEventListener('click', () => {
+    const s = getSettings();
+    const next = resolveTheme(s.theme) === 'dark' ? 'light' : 'dark';
+    s.theme = next;
+    saveSettings(s);
+    applyTheme(next);
+    themeBtn.textContent = next === 'dark' ? '☀️ Açık' : '🌙 Koyu';
+  });
 
   view.querySelector('[data-action="exit"]').addEventListener('click', confirmExit);
 

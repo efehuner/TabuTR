@@ -13,7 +13,7 @@ import {
   saveSelectedDifficulties,
   getSeenWords,
 } from '../storage.js';
-import { MIN_WORDS, MIN_PLAYERS_PER_TEAM, DEFAULT_TEAMS, DIFFICULTIES } from '../config.js';
+import { MIN_WORDS, MIN_PLAYERS_PER_TEAM, DEFAULT_TEAMS, DIFFICULTIES, DIFFICULTY_WEIGHTS } from '../config.js';
 import { esc, norm } from '../utils.js';
 import { TabuGame } from '../game.js';
 
@@ -87,8 +87,10 @@ export function renderSetup(view) {
 
       <section class="card summary">
         <div><span class="muted">Tur Süresi</span><b>${settings.turnTime} sn</b></div>
-        <div><span class="muted">Tur Sayısı</span><b>${settings.rounds}</b></div>
-        <div><span class="muted">Pas Hakkı</span><b>${settings.passes} / takım</b></div>
+        <div><span class="muted">${settings.winMode === 'targetScore' ? 'Hedef Puan' : 'Tur Sayısı'}</span><b>${settings.winMode === 'targetScore' ? `${settings.targetScore} puan` : settings.rounds}</b></div>
+        <div><span class="muted">Pas Hakkı</span><b>${settings.passMode === 'unlimited' ? 'Sınırsız' : (settings.passMode === 'turn' ? `${settings.turnPasses} / tur` : `${settings.passes} / takım`)}</b></div>
+        <div><span class="muted">Tabu Cezası</span><b>${settings.tabooPenalty === 0 ? 'Yok' : `−${settings.tabooPenalty} puan`}</b></div>
+        ${settings.goldenCards ? '<span class="badge diff-badge-gold">⭐ Altın Kart Açık</span>' : ''}
         <button class="btn btn-ghost btn-sm" type="button" data-action="settings">Ayarları değiştir</button>
       </section>
 
@@ -164,7 +166,14 @@ export function renderSetup(view) {
       hint.textContent = `⚠️ Seçili havuzda ${pool.length} kelime var. Oynamak için en az ${minNeeded} kelime gerekli.`;
       hint.classList.add('hint-warn');
     } else {
-      hint.textContent = `✅ ${pool.length} kelime havuzu hazır (${setNames}). Kelimeler her oyunda yeniden karıştırılır.`;
+      const activeDiffs = DIFFICULTIES.filter((d) => selectedDifficulties.includes(d.id) && diffCounts[d.id] > 0);
+      let weightNote = '';
+      if (activeDiffs.length > 1) {
+        const totalW = activeDiffs.reduce((acc, d) => acc + DIFFICULTY_WEIGHTS[d.id], 0);
+        const pcts = activeDiffs.map((d) => `${d.short} %${Math.round((DIFFICULTY_WEIGHTS[d.id] / totalW) * 100)}`).join(' · ');
+        weightNote = ` Çıkma olasılığı: ${pcts}.`;
+      }
+      hint.textContent = `✅ ${pool.length} kelime havuzu hazır (${setNames}).${weightNote}`;
       hint.classList.remove('hint-warn');
     }
   };

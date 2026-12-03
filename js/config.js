@@ -13,17 +13,40 @@ export const MIN_PLAYERS_PER_TEAM = 2;
 
 export const TIME_OPTIONS = [30, 45, 60, 90, 120];
 export const ROUND_LIMITS = { min: 1, max: 20 };
+export const TARGET_SCORE_LIMITS = { min: 10, max: 100 };
 export const PASS_LIMITS = { min: 0, max: 30 };
+export const TURN_PASS_LIMITS = { min: 1, max: 7 };
+export const PASS_MODES = ['game', 'turn', 'unlimited'];
+export const TABOO_PENALTIES = [0, 1, 2];
+export const THEME_OPTIONS = ['light', 'dark', 'system'];
+export const GOLDEN_CARD_CHANCE = 0.15;
 export const WARNING_SECONDS = 10;
 
+export const DIFFICULTY_WEIGHTS = {
+  easy: 35,
+  medium: 35,
+  hard: 20,
+  very_hard: 10,
+  default: 35,
+};
+
 export const DEFAULT_SETTINGS = {
+  winMode: 'rounds',       // 'rounds' | 'targetScore'
   turnTime: 60,
   rounds: 5,
-  passes: 5,
-  soundAlerts: true,     // Son 10 saniye sesli uyarısı
-  visualWarning: true,   // Son 10 saniye görsel uyarısı
-  endSound: true,        // Süre bitişi / oyun sonu bildirim sesi
-  vibration: true,       // Mobil cihazlarda dokunsal titreşim geri bildirimi
+  targetScore: 30,
+  passMode: 'game',        // 'game' | 'turn' | 'unlimited'
+  passes: 5,               // Oyun boyunca toplam pas hakkı (0–30)
+  turnPasses: 3,           // Tur başına pas hakkı (1–7)
+  unlimitedPasses: false,  // passMode === 'unlimited' ile senkron tutulur
+  tabooPenalty: 1,         // 0 | 1 | 2
+  goldenCards: false,      // Altın kart (+2 puan)
+  soundAlerts: true,       // Son 10 saniye sesli uyarısı
+  actionSounds: true,      // Doğru / Tabu / Pas buton sesleri
+  visualWarning: true,     // Son 10 saniye görsel uyarısı
+  endSound: true,          // Süre bitişi / oyun sonu bildirim sesi
+  vibration: true,         // Mobil cihazlarda dokunsal titreşim geri bildirimi
+  theme: 'light',          // 'light' | 'dark' | 'system'
 };
 
 export const DEFAULT_TEAMS = {
