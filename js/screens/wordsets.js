@@ -16,7 +16,14 @@ import { getBuiltInWords } from '../data/defaultWords.js';
 import { MIN_WORDS, TABOO_COUNT, DIFFICULTIES, DIFFICULTY_MAP, SET_COLORS, REPORT_REASONS } from '../config.js';
 import { esc, norm, uid, formatDate, deepClone } from '../utils.js';
 import { parseBulkText, parseImportJSON } from '../bulkParser.js';
-import { encodeSetToCode, decodeSetFromCode, buildShareUrl } from '../share.js';
+import {
+  encodeSetToCode,
+  decodeSetFromCode,
+  buildShareUrl,
+  formatShareMessage,
+  copyToClipboard,
+  shareSetNative,
+} from '../share.js';
 
 const PAGE_SIZE = 80;
 
@@ -181,11 +188,7 @@ export function renderWordSets(view) {
             <p class="muted small">İstediğiniz kadar özel kelime seti oluşturabilir, oyun kurulumunda birden fazlasını birlikte seçebilirsiniz.</p>
           </div>
           <div class="section-bar-actions">
-            <button class="btn btn-secondary btn-sm" type="button" data-action="import-code">🔗 Kodla İçe Aktar</button>
-            <label class="btn btn-secondary btn-sm file-import-btn">
-              📥 JSON İçe Aktar
-              <input type="file" accept=".json,application/json" data-action="import-set" hidden />
-            </label>
+            <button class="btn btn-secondary btn-sm" type="button" data-action="import-set-modal">📥 Set Al</button>
             <button class="btn btn-primary btn-sm" type="button" data-action="new-set">＋ Yeni Set Oluştur</button>
           </div>
         </div>
@@ -208,9 +211,8 @@ export function renderWordSets(view) {
                   <div class="set-card-actions">
                     <button class="btn btn-ghost btn-sm" type="button" data-open-set="${esc(s.id)}">Düzenle →</button>
                     <div class="set-icon-actions">
-                      <button class="icon-btn" type="button" data-share-set="${esc(s.id)}" title="Paylaşım kodu / linki oluştur" aria-label="${esc(s.name)} paylaş">🔗</button>
+                      <button class="btn btn-secondary btn-sm set-share-btn" type="button" data-share-set="${esc(s.id)}" aria-label="${esc(s.name)} paylaş">📤 Paylaş</button>
                       <button class="icon-btn" type="button" data-edit-meta="${esc(s.id)}" title="Set adını ve rengini düzenle" aria-label="${esc(s.name)} düzenle">✏️</button>
-                      <button class="icon-btn" type="button" data-export-set="${esc(s.id)}" title="JSON olarak dışa aktar" aria-label="${esc(s.name)} dışa aktar">📤</button>
                       <button class="icon-btn danger" type="button" data-delete-set="${esc(s.id)}" title="Seti sil" aria-label="${esc(s.name)} sil">🗑️</button>
                     </div>
                   </div>
@@ -258,10 +260,20 @@ export function renderWordSets(view) {
 
   view.querySelectorAll('[data-open-set]').forEach((el) => {
     el.addEventListener('click', (e) => {
-      if (e.target.closest('[data-share-set], [data-edit-meta], [data-export-set], [data-delete-set]')) return;
+      if (e.target.closest('[data-share-set], [data-edit-meta], [data-delete-set]')) return;
       navigate('wordeditor', { setId: el.dataset.openSet });
     });
   });
+
+  const exportSetAsJSON = (target) => {
+    downloadJSON(`${target.name.toLowerCase().replace(/\s+/g, '-')}.json`, {
+      name: target.name,
+      description: target.description,
+      color: target.color,
+      words: target.words.map((w) => ({ word: w.word, taboo: w.taboo, ...(w.difficulty ? { difficulty: w.difficulty } : {}) })),
+    });
+    toast(`"${target.name}" JSON olarak indirildi.`, 'success');
+  };
 
   view.querySelectorAll('[data-share-set]').forEach((btn) => {
     btn.addEventListener('click', async (e) => {
@@ -274,42 +286,68 @@ export function renderWordSets(view) {
       }
       const code = await encodeSetToCode(target);
       const url = buildShareUrl(code);
+      const message = formatShareMessage(target, code, url);
+
       const body = document.createElement('div');
       body.className = 'share-modal-body';
       body.innerHTML = `
-        <p class="muted small"><b>${esc(target.name)}</b> (${target.words.length} kelime) setini sunucusuz olarak paylaşabilirsiniz. Arkadaşınız bağlantıyı açarak veya kodu yapıştırarak seti tek tıkla alabilir.</p>
-        ${url ? `
-          <label class="field">
-            <span>Paylaşım Bağlantısı</span>
-            <input type="text" readonly value="${esc(url)}" data-share-url />
-          </label>` : ''}
-        <label class="field">
-          <span>Paylaşım Kodu</span>
-          <textarea class="bulk-textarea share-code-box" rows="4" readonly data-share-code>${esc(code)}</textarea>
-        </label>
-        <div class="share-actions">
-          ${url ? '<button type="button" class="btn btn-primary btn-sm" data-copy-url>📋 Linki Kopyala</button>' : ''}
-          <button type="button" class="btn btn-secondary btn-sm" data-copy-code>📋 Kodu Kopyala</button>
-          ${typeof navigator.share === 'function' ? '<button type="button" class="btn btn-secondary btn-sm" data-native-share>📤 Paylaş</button>' : ''}
-        </div>`;
+        <div class="share-steps">
+          <div><b>${esc(target.name)}</b> · ${target.words.length} kelime</div>
+          <p class="muted small">1) Aşağıdan WhatsApp ile gönderin veya mesajı kopyalayın.<br>2) Arkadaşınız <b>Kelime Setleri → 📥 Set Al</b> ekranına yapıştırsın.</p>
+        </div>
 
-      const copyText = async (txt, msg) => {
-        try {
-          await navigator.clipboard.writeText(txt);
-          toast(msg, 'success');
-        } catch {
-          toast('Kopyalama desteklenmedi; metni seçip kopyalayabilirsiniz.', 'error');
-        }
+        <div class="share-primary-actions">
+          <button type="button" class="btn btn-primary" data-native-share>📤 WhatsApp / Uygulama ile Paylaş</button>
+          <button type="button" class="btn btn-secondary" data-copy-message>📋 Paylaşım Mesajını Kopyala</button>
+        </div>
+
+        <details class="share-more">
+          <summary>Diğer Seçenekler (Sadece Kod / Dosya)</summary>
+          <div class="share-more-inner">
+            <div class="share-actions">
+              <button type="button" class="btn btn-secondary btn-sm" data-copy-code>Kodu Kopyala</button>
+              ${url ? '<button type="button" class="btn btn-secondary btn-sm" data-copy-url>Bağlantıyı Kopyala</button>' : ''}
+              <button type="button" class="btn btn-secondary btn-sm" data-download-json>📄 .json İndir</button>
+            </div>
+            <label class="field">
+              <span>Paylaşım Kodu</span>
+              <textarea class="bulk-textarea share-code-box" rows="3" readonly data-share-code>${esc(code)}</textarea>
+            </label>
+          </div>
+        </details>`;
+
+      const doCopy = async (txt, okMsg) => {
+        const ok = await copyToClipboard(txt);
+        if (ok) toast(okMsg, 'success');
+        else toast('Otomatik kopyalanamadı; alttaki kod kutusundan seçip kopyalayabilirsiniz.', 'error');
       };
-      body.querySelector('[data-copy-url]')?.addEventListener('click', () => copyText(url, 'Paylaşım bağlantısı kopyalandı!'));
-      body.querySelector('[data-copy-code]').addEventListener('click', () => copyText(code, 'Paylaşım kodu kopyalandı!'));
-      body.querySelector('[data-native-share]')?.addEventListener('click', () => {
-        navigator.share({
+
+      body.querySelector('[data-native-share]').addEventListener('click', async () => {
+        const shared = await shareSetNative({
           title: `TabuTR Seti: ${target.name}`,
-          text: `${target.name} (${target.words.length} kart) TabuTR seti`,
+          text: message,
           ...(url ? { url } : {}),
-        }).catch(() => {});
+        });
+        if (!shared) {
+          // Masaüstü / Web Share desteklenmeyen ortamlarda WhatsApp Web veya pano kopyalamaya düş
+          const copied = await copyToClipboard(message);
+          if (copied) toast('Paylaşım mesajı kopyalandı! WhatsApp veya mesajlaşma uygulamasına yapıştırabilirsiniz.', 'success');
+          if (/^https?:$/.test(window.location.protocol)) {
+            window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
+          }
+        }
       });
+
+      body.querySelector('[data-copy-message]').addEventListener('click', () =>
+        doCopy(message, 'Paylaşım mesajı kopyalandı! Arkadaşınıza gönderebilirsiniz.'),
+      );
+      body.querySelector('[data-copy-code]').addEventListener('click', () =>
+        doCopy(code, 'Paylaşım kodu kopyalandı!'),
+      );
+      body.querySelector('[data-copy-url]')?.addEventListener('click', () =>
+        doCopy(url, 'Paylaşım bağlantısı kopyalandı!'),
+      );
+      body.querySelector('[data-download-json]').addEventListener('click', () => exportSetAsJSON(target));
 
       openModal({
         title: 'Seti Paylaş',
@@ -319,13 +357,36 @@ export function renderWordSets(view) {
     });
   });
 
-  view.querySelector('[data-action="import-code"]').addEventListener('click', () => {
+  const addImportedSet = (decoded) => {
+    let finalName = decoded.name || 'Paylaşılan Set';
+    let i = 2;
+    while (customSets.some((s) => norm(s.name) === norm(finalName))) {
+      finalName = `${decoded.name || 'Paylaşılan Set'} (${i++})`;
+    }
+    const created = createCustomSet({
+      name: finalName,
+      description: decoded.description || '',
+      color: SET_COLORS.includes(decoded.color) ? decoded.color : SET_COLORS[customSets.length % SET_COLORS.length],
+      words: decoded.words.map((w) => ({ id: uid('c'), ...w })),
+    });
+    toast(`"${created.name}" eklendi (${created.words.length} kart).`, 'success');
+    navigate('wordsets');
+  };
+
+  view.querySelector('[data-action="import-set-modal"]').addEventListener('click', () => {
     const body = document.createElement('div');
     body.className = 'bulk-modal';
     body.innerHTML = `
-      <p class="muted small">Arkadaşınızdan aldığınız TabuTR paylaşım bağlantısını (<code>#import=...</code>) veya paylaşım kodunu (<code>T1:...</code> / <code>T2:...</code>) yapıştırın.</p>
-      <textarea class="bulk-textarea" rows="5" placeholder="Paylaşım bağlantısı veya kodu yapıştırın..." data-code-input></textarea>
-      <div class="bulk-feedback" data-code-preview></div>`;
+      <p class="muted small">Arkadaşının gönderdiği <b>tüm mesajı</b>, bağlantıyı veya kodu yapıştır — gerisini TabuTR otomatik ayıklar.</p>
+      <button type="button" class="btn btn-secondary paste-btn" data-paste-clipboard>📋 Panodan Yapıştır</button>
+      <textarea class="bulk-textarea" rows="4" placeholder="Veya buraya basılı tutup Yapıştır'a dokunun..." data-code-input></textarea>
+      <div class="bulk-feedback" data-code-preview></div>
+      <div class="import-file-row">
+        <label class="btn btn-ghost btn-sm file-import-btn">
+          📁 Veya cihazdan .json dosyası seç
+          <input type="file" accept=".json,application/json" data-action="import-set" hidden />
+        </label>
+      </div>`;
 
     const input = body.querySelector('[data-code-input]');
     const preview = body.querySelector('[data-code-preview]');
@@ -342,7 +403,7 @@ export function renderWordSets(view) {
       }
       try {
         decodedSet = await decodeSetFromCode(val);
-        preview.innerHTML = `<div class="bulk-box bulk-box-ok">✅ <b>${esc(decodedSet.name)}</b> · ${decodedSet.words.length} geçerli kart bulundu.</div>`;
+        preview.innerHTML = `<div class="bulk-box bulk-box-ok">✅ <b>${esc(decodedSet.name)}</b> · ${decodedSet.words.length} geçerli kart hazır!</div>`;
         if (confirmBtn) confirmBtn.disabled = false;
       } catch (err) {
         preview.innerHTML = `<div class="bulk-box bulk-box-err">❌ ${esc(err.message)}</div>`;
@@ -352,8 +413,25 @@ export function renderWordSets(view) {
 
     input.addEventListener('input', refreshPreview);
 
+    body.querySelector('[data-paste-clipboard]').addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+          const clipText = await navigator.clipboard.readText();
+          if (clipText && clipText.trim()) {
+            input.value = clipText;
+            await refreshPreview();
+            return;
+          }
+          toast('Pano şu an boş görünüyor.', 'error');
+          return;
+        }
+      } catch { /* izin verilmezse manuel yapıştırmaya yönlendir */ }
+      input.focus();
+      toast('Kutucuğa basılı tutup "Yapıştır"a dokunun.');
+    });
+
     const modal = openModal({
-      title: 'Kod ile Set İçe Aktar',
+      title: 'Arkadaştan Set Al',
       body,
       actions: [
         { label: 'Vazgeç', kind: 'btn-secondary' },
@@ -363,19 +441,7 @@ export function renderWordSets(view) {
           id: 'import-code-submit',
           onClick: () => {
             if (!decodedSet) return false;
-            let finalName = decodedSet.name;
-            let i = 2;
-            while (customSets.some((s) => norm(s.name) === norm(finalName))) {
-              finalName = `${decodedSet.name} (${i++})`;
-            }
-            const created = createCustomSet({
-              name: finalName,
-              description: decodedSet.description || '',
-              color: SET_COLORS.includes(decodedSet.color) ? decodedSet.color : SET_COLORS[customSets.length % SET_COLORS.length],
-              words: decodedSet.words.map((w) => ({ id: uid('c'), ...w })),
-            });
-            toast(`"${created.name}" eklendi (${created.words.length} kart).`, 'success');
-            navigate('wordsets');
+            addImportedSet(decodedSet);
             return true;
           },
         },
@@ -383,6 +449,27 @@ export function renderWordSets(view) {
     });
     confirmBtn = modal.el.querySelector('#import-code-submit');
     confirmBtn.disabled = true;
+
+    body.querySelector('[data-action="import-set"]').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = parseImportJSON(String(reader.result || ''));
+        if (!res.valid.length) {
+          toast(res.errors[0]?.reason || 'Dosyadan geçerli kart okunamadı.', 'error');
+          return;
+        }
+        modal.close();
+        addImportedSet({
+          name: res.setName || file.name.replace(/\.json$/i, '') || 'İçe Aktarılan Set',
+          description: res.description || '',
+          color: res.color,
+          words: res.valid,
+        });
+      };
+      reader.readAsText(file, 'utf-8');
+    });
   });
 
   view.querySelectorAll('[data-edit-meta]').forEach((btn) => {
@@ -403,21 +490,6 @@ export function renderWordSets(view) {
     });
   });
 
-  view.querySelectorAll('[data-export-set]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const target = getCustomSet(btn.dataset.exportSet);
-      if (!target) return;
-      downloadJSON(`${target.name.toLowerCase().replace(/\s+/g, '-')}.json`, {
-        name: target.name,
-        description: target.description,
-        color: target.color,
-        words: target.words.map((w) => ({ word: w.word, taboo: w.taboo, ...(w.difficulty ? { difficulty: w.difficulty } : {}) })),
-      });
-      toast(`"${target.name}" JSON olarak indirildi.`, 'success');
-    });
-  });
-
   view.querySelectorAll('[data-delete-set]').forEach((btn) => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
@@ -434,34 +506,6 @@ export function renderWordSets(view) {
       toast(`"${target.name}" silindi.`, 'success');
       navigate('wordsets');
     });
-  });
-
-  view.querySelector('[data-action="import-set"]').addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const res = parseImportJSON(String(reader.result || ''));
-      if (!res.valid.length) {
-        toast(res.errors[0]?.reason || 'Dosyadan geçerli kart okunamadı.', 'error');
-        return;
-      }
-      let baseName = res.setName || file.name.replace(/\.json$/i, '') || 'İçe Aktarılan Set';
-      let finalName = baseName;
-      let idx = 2;
-      while (customSets.some((s) => norm(s.name) === norm(finalName))) {
-        finalName = `${baseName} (${idx++})`;
-      }
-      const created = createCustomSet({
-        name: finalName,
-        description: res.description || '',
-        color: SET_COLORS.includes(res.color) ? res.color : SET_COLORS[customSets.length % SET_COLORS.length],
-        words: res.valid.map((w) => ({ id: uid('c'), ...w })),
-      });
-      toast(`"${created.name}" oluşturuldu (${res.valid.length} kelime eklendi).`, 'success');
-      navigate('wordsets');
-    };
-    reader.readAsText(file, 'utf-8');
   });
 
   view.querySelector('[data-open-reports]').addEventListener('click', () => navigate('reports'));
@@ -915,7 +959,7 @@ export function renderWordEditor(view, { setId, type } = {}) {
   view.querySelector('[data-action="restore"]')?.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Orijinal listeyi geri yükle',
-      message: 'Varsayılan kelimelerde yaptığınız tüm değişiklikler silinecek ve 3.000 kartlık orijinal liste yüklenecek. Değişikliği kalıcı yapmak için ardından Kaydet\'e basmanız gerekir.',
+      message: 'Varsayılan kelimelerde yaptığınız tüm değişiklikler silinecek ve 4.000 kartlık orijinal liste yüklenecek. Değişikliği kalıcı yapmak için ardından Kaydet\'e basmanız gerekir.',
       confirmLabel: 'Geri Yükle',
       danger: true,
     });

@@ -83,11 +83,63 @@ export function playTaboo() {
   } catch { /* yok say */ }
 }
 
-/** Pas cevabı: nötr kısa tık sesi. */
+/** Pas cevabı: belirgin iki notalı atlama sesi. */
 export function playPass() {
   try {
-    tone(440, 0, 0.08, 0.06, 'sine');
-    tone(392, 0.06, 0.09, 0.055, 'sine');
+    tone(520, 0, 0.085, 0.095, 'triangle');
+    tone(360, 0.065, 0.11, 0.09, 'sine');
+  } catch { /* yok say */ }
+}
+
+/** Bomba modu tik-tak sesi (urgency: 0 sakin, 1 gergin, 2 kritik). */
+export function playTick(urgency = 0) {
+  try {
+    const freq = urgency >= 2 ? 1150 : (urgency === 1 ? 920 : 720);
+    const vol = urgency >= 2 ? 0.075 : 0.05;
+    tone(freq, 0, 0.045, vol, 'square');
+  } catch { /* yok say */ }
+}
+
+/** Bomba modu: rakibe devretme sesi. */
+export function playPassHandoff() {
+  try {
+    tone(523, 0, 0.08, 0.07, 'sine');
+    tone(784, 0.06, 0.14, 0.08, 'sine');
+  } catch { /* yok say */ }
+}
+
+/** Bomba modu: patlama sesi. */
+export function playExplosion() {
+  try {
+    const ac = getCtx();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.55);
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.65);
+
+    // Kısa gürültü patlaması
+    const len = Math.floor(ac.sampleRate * 0.4);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(650, now);
+    const nGain = ac.createGain();
+    nGain.gain.setValueAtTime(0.14, now);
+    nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+    src.connect(filter).connect(nGain).connect(ac.destination);
+    src.start(now);
   } catch { /* yok say */ }
 }
 

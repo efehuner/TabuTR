@@ -1,9 +1,9 @@
 /* TabuTR – Tarayıcı içi otomatik testler (birim + arayüz akışı). */
-import { TabuGame, PHASE } from '../js/game.js';
+import { TabuGame, BombGame, PHASE } from '../js/game.js';
 import { getBuiltInWords, BUILT_IN_COUNTS_BY_DIFFICULTY } from '../js/data/defaultWords.js';
 import { parseBulkText, parseImportJSON } from '../js/bulkParser.js';
 import { getCustomSets, createCustomSet, updateCustomSet, deleteCustomSet } from '../js/storage.js';
-import { encodeSetToCode, decodeSetFromCode } from '../js/share.js';
+import { encodeSetToCode, decodeSetFromCode, formatShareMessage, buildShareUrl } from '../js/share.js';
 
 const out = document.getElementById('results');
 const lines = [];
@@ -30,13 +30,13 @@ function newGame({ blue = ['A', 'B', 'C'], red = ['X', 'Y'], rounds = 6, passes 
 function unitTests() {
   // Veri seti
   const data = getBuiltInWords();
-  ok(data.length === 3000, `Varsayılan veri seti tam 3000 kart içeriyor (${data.length})`);
+  ok(data.length === 4000, `Varsayılan veri seti tam 4000 kart içeriyor (${data.length})`);
   ok(
-    BUILT_IN_COUNTS_BY_DIFFICULTY.easy === 750 &&
-    BUILT_IN_COUNTS_BY_DIFFICULTY.medium === 750 &&
+    BUILT_IN_COUNTS_BY_DIFFICULTY.easy === 1250 &&
+    BUILT_IN_COUNTS_BY_DIFFICULTY.medium === 1250 &&
     BUILT_IN_COUNTS_BY_DIFFICULTY.hard === 750 &&
     BUILT_IN_COUNTS_BY_DIFFICULTY.very_hard === 750,
-    'Her zorluk seviyesinde (Kolay, Orta, Zor, Çok Zor) 750 kart var',
+    'Zorluk dağılımı doğru (Kolay: 1250, Orta: 1250, Zor: 750, Çok Zor: 750)',
   );
   ok(data.every((w) => w.word && w.taboo.length === 5 && w.taboo.every((t) => t.trim()) && w.difficulty), 'Her kartta ana kelime + 5 yasaklı kelime + zorluk seviyesi var');
   const names = data.map((w) => w.word.toLocaleLowerCase('tr-TR'));
@@ -44,6 +44,21 @@ function unitTests() {
   ok(dups.length === 0, `Varsayılan sette tekrar eden ana kelime yok ${dups.length ? '(' + dups.join(', ') + ')' : ''}`);
   const badTaboo = data.filter((w) => new Set(w.taboo.map((t) => t.toLocaleLowerCase('tr-TR'))).size !== 5 || w.taboo.some((t) => t.toLocaleLowerCase('tr-TR') === w.word.toLocaleLowerCase('tr-TR')));
   ok(badTaboo.length === 0, `Yasaklı kelimeler benzersiz ve ana kelimeden farklı ${badTaboo.map((w) => w.word).join(', ')}`);
+
+  // Ana kelimenin parçası yasaklı kelimede olmamalı
+  const tokensOf = (s) => s.toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşü0-9]+/).filter((t) => t.length >= 2);
+  const overlapCards = data.filter((w) => {
+    const wNorm = w.word.toLocaleLowerCase('tr-TR');
+    const wToks = tokensOf(w.word);
+    return w.taboo.some((t) => {
+      const tNorm = t.toLocaleLowerCase('tr-TR');
+      const tToks = tokensOf(t);
+      if (wToks.some((wt) => wt.length >= 3 && tNorm.includes(wt))) return true;
+      if (tToks.some((tt) => tt.length >= 3 && wNorm.includes(tt))) return true;
+      return wToks.some((wt) => wt.length >= 4 && tToks.some((tt) => tt.length >= 4 && tt.startsWith(wt.slice(0, 4))));
+    });
+  });
+  ok(overlapCards.length === 0, `Ana kelimenin parçasını/kökünü içeren yasaklı kelime yok (${overlapCards.length})`);
 
   // Toplu kelime ayrıştırıcı
   const bulkInput = [
@@ -255,6 +270,40 @@ function unitTests() {
     card = wg.correct();
   }
   ok((drawn.easy + drawn.medium) > drawn.very_hard * 2, `Ağırlıklı dağılımda Kolay+Orta (${drawn.easy + drawn.medium}) Çok Zor (${drawn.very_hard}) kartlardan belirgin şekilde fazla`);
+
+  // Bomba modu (Sıcak Patates)
+  const bg = new BombGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+    settings: { rounds: 2, passes: 2, turnTime: 60 },
+    words: makeWords(25),
+    rng: () => 0.5,
+  });
+  const b1 = bg.prepareBomb();
+  ok(b1.fuseSeconds >= 30 && b1.fuseSeconds <= 60 && b1.teamKey === 'blue', 'Bomba modu 30–60 sn gizli fitil ile başlar');
+  ok(
+    b1.criticalAt >= 5 && b1.criticalAt < b1.warnAt && b1.warnAt < b1.fuseSeconds,
+    'Bomba hızlanma ve renk değişimi eşikleri fitil içinde geçerli aralıklarda belirlenir',
+  );
+  ok(
+    bg.circleOrder.length === 4 &&
+    bg.circleOrder[0].teamKey === 'blue' &&
+    bg.circleOrder[1].teamKey === 'red',
+    'Bomba modu başlamadan önce dönüşümlü oturma sırası oluşturulur',
+  );
+  bg.startBomb();
+  const afterCorrect = bg.correct();
+  ok(
+    afterCorrect.team.key === 'red' &&
+    afterCorrect.player === bg.circleOrder[1].player &&
+    bg.current.handoffs === 1,
+    'Bomba modunda DOĞRU telefonu oturma sırasındaki karşı takım oyuncusuna devreder',
+  );
+  const afterTaboo = bg.taboo();
+  ok(afterTaboo.fusePenalty === 4 && bg.activeTeam.key === 'red', 'Bomba modunda TABU 4 sn ceza keser ve bomba aynı takımda kalır');
+  const exp = bg.explode();
+  ok(exp.explodedTeam.key === 'red' && exp.winnerTeam.key === 'blue' && bg.teams[0].score === 1, 'Bomba kimin elinde patlarsa karşı takım +1 puan alır');
+  bg.prepareBomb(); bg.startBomb(); bg.explode();
+  ok(bg.phase === PHASE.GAME_OVER, 'Belirlenen bomba sayısı tamamlanınca Bomba Modu biter');
 }
 
 async function shareUnitTests() {
@@ -275,6 +324,23 @@ async function shareUnitTests() {
     decoded.words[0].word === 'Deneme' &&
     decoded.words[0].difficulty === 'hard',
     'Paylaşım bağlantısı/kodu hatasız çözümlendi',
+  );
+
+  // WhatsApp mesajından akıllı kod ayıklama
+  const msg = formatShareMessage(sampleSet, code);
+  ok(msg.includes('Paylaşım Testi') && msg.includes(code), 'Paylaşım mesajı set adı ve kodu içeriyor');
+  const whatsappText = `[17:30, 10.12.2026] Ahmet:\n${msg}\nHadi oynayalım! 🎉`;
+  const fromWhatsapp = await decodeSetFromCode(whatsappText);
+  ok(fromWhatsapp.name === 'Paylaşım Testi' && fromWhatsapp.words.length === 1, 'Tam WhatsApp mesajı içindeki kod otomatik ayıklanıp çözümlendi');
+
+  // APK (localhost) vs herkese açık URL kontrolü
+  ok(
+    buildShareUrl(code, { protocol: 'https:', hostname: 'localhost', origin: 'https://localhost', pathname: '/' }) === null,
+    'APK/localhost ortamında kırık paylaşım bağlantısı üretilmiyor',
+  );
+  ok(
+    buildShareUrl(code, { protocol: 'https:', hostname: 'efehuner.github.io', origin: 'https://efehuner.github.io', pathname: '/TabuTR/' }) === `https://efehuner.github.io/TabuTR/#import=${code}`,
+    'Herkese açık web adresinde geçerli paylaşım bağlantısı üretiliyor',
   );
 }
 
@@ -561,12 +627,12 @@ async function uiTests() {
     click('[data-action="back"]');
     await waitFor(() => $('.screen-menu'), 2000, 'menü');
 
-    // Varsayılan set: 3000 kart sayfalama, zorluk filtresi, arama + kaydetmeden çıkış uyarısı
+    // Varsayılan set: 4000 kart sayfalama, zorluk filtresi, arama + kaydetmeden çıkış uyarısı
     click('[data-go="wordsets"]');
     await waitFor(() => $('.screen-wordsets'), 2000, 'setler');
     click('[data-open="default"]');
     await waitFor(() => $('.screen-wordeditor'), 2000, 'varsayılan düzenleyici');
-    ok($('[data-count]').textContent.includes('3000'), 'Varsayılan sette 3000 kart gösteriliyor');
+    ok($('[data-count]').textContent.includes('4000'), 'Varsayılan sette 4000 kart gösteriliyor');
     ok($$('.word-item').length === 80 && !$('.load-more-wrap').classList.contains('hidden'), 'Varsayılan liste sayfalama ile hızlı açılıyor (ilk 80 kart)');
     click('[data-filter-diff="hard"]');
     ok($$('.word-item .diff-badge').every((b) => b.textContent === 'Zor'), 'Düzenleyicide zorluk filtresi çalışıyor');

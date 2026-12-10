@@ -33,6 +33,7 @@ const KEYS = {
   wordSet: 'wordset.last',
   selectedSets: 'wordsets.selected',
   selectedDifficulties: 'difficulties.last',
+  gameMode: 'gamemode.last',
 };
 
 let memoryFallback = {};
@@ -277,6 +278,13 @@ export function getLastWordSet() {
 }
 export function saveLastWordSet(v) {
   return write(KEYS.wordSet, v);
+}
+export function getLastGameMode() {
+  const v = read(KEYS.gameMode, 'classic');
+  return v === 'bomb' ? 'bomb' : 'classic';
+}
+export function saveLastGameMode(v) {
+  return write(KEYS.gameMode, v === 'bomb' ? 'bomb' : 'classic');
 }
 
 /* ——— Oyun geçmişi ——— */

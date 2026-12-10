@@ -1,5 +1,5 @@
 /**
- * TabuTR – Varsayılan Türkçe Tabu kelime veri seti (3.000 kart, 4 zorluk seviyesi).
+ * TabuTR – Varsayılan Türkçe Tabu kelime veri seti (4.000 kart, 4 zorluk seviyesi).
  * Her satır: [ana kelime, yasaklı1, yasaklı2, yasaklı3, yasaklı4, yasaklı5]
  */
 import { WORDS_EASY } from './wordsEasy.js';

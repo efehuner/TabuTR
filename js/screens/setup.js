@@ -12,10 +12,12 @@ import {
   getSelectedDifficulties,
   saveSelectedDifficulties,
   getSeenWords,
+  getLastGameMode,
+  saveLastGameMode,
 } from '../storage.js';
 import { MIN_WORDS, MIN_PLAYERS_PER_TEAM, DEFAULT_TEAMS, DIFFICULTIES, DIFFICULTY_WEIGHTS } from '../config.js';
 import { esc, norm } from '../utils.js';
-import { TabuGame } from '../game.js';
+import { TabuGame, BombGame } from '../game.js';
 
 const MAX_NAME = 24;
 
@@ -32,6 +34,7 @@ export function renderSetup(view) {
 
   let selectedSetIds = getSelectedSetIds();
   let selectedDifficulties = getSelectedDifficulties();
+  let gameMode = getLastGameMode();
 
   const teamPanel = (key) => `
     <section class="team-panel team-${key}" data-team="${key}">
@@ -54,6 +57,27 @@ export function renderSetup(view) {
         ${teamPanel('blue')}
         ${teamPanel('red')}
       </div>
+
+      <section class="card">
+        <h3 class="section-title">Oyun Modu</h3>
+        <div class="mode-select-grid" role="radiogroup" aria-label="Oyun modu">
+          <button type="button" role="radio" class="mode-card" data-gamemode="classic" aria-checked="true">
+            <span class="mode-icon">🎯</span>
+            <div>
+              <b>Klasik Tabu</b>
+              <small>Sırayla anlat, en çok puanı topla</small>
+            </div>
+          </button>
+          <button type="button" role="radio" class="mode-card" data-gamemode="bomb" aria-checked="false">
+            <span class="mode-icon">💣</span>
+            <div>
+              <b>Bomba Modu</b>
+              <small>Gizli sayaç! Bil ve telefonu rakibe ver</small>
+            </div>
+          </button>
+        </div>
+        <p class="hint" data-mode-hint></p>
+      </section>
 
       <section class="card">
         <div class="section-head-row">
@@ -160,6 +184,18 @@ export function renderSetup(view) {
       b.querySelector(`[data-diff-count="${id}"]`).textContent = `(${diffCounts[id]})`;
     });
 
+    view.querySelectorAll('[data-gamemode]').forEach((b) => {
+      const on = b.dataset.gamemode === gameMode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    const modeHint = view.querySelector('[data-mode-hint]');
+    if (modeHint) {
+      modeHint.textContent = gameMode === 'bomb'
+        ? '💣 Gizli 30–60 sn sayaç! Başlamadan önce oturma sırası belirlenir; doğru bilen telefonu yanındaki rakibe verir, Tabu −4 sn yakar, elinde patlayan kaybeder.'
+        : '';
+    }
+
     const hint = view.querySelector('[data-set-hint]');
     const setNames = activeSets.map((s) => s.name).join(' + ');
     if (pool.length < minNeeded) {
@@ -257,6 +293,14 @@ export function renderSetup(view) {
     }),
   );
 
+  view.querySelectorAll('[data-gamemode]').forEach((b) =>
+    b.addEventListener('click', () => {
+      gameMode = b.dataset.gamemode;
+      saveLastGameMode(gameMode);
+      renderPoolUI();
+    }),
+  );
+
   view.querySelector('[data-action="manage-sets"]').addEventListener('click', () => navigate('wordsets'));
   view.querySelector('[data-action="settings"]').addEventListener('click', () => navigate('settings'));
   view.querySelectorAll('[data-action="back"], [data-action="back2"]').forEach((b) =>
@@ -305,9 +349,10 @@ export function renderSetup(view) {
     const setSummary = activeSets.map((s) => s.name).join(' + ');
     const diffSummary = diffNames.length === DIFFICULTIES.length ? 'Tüm Zorluklar' : diffNames.join(', ');
 
-    const game = new TabuGame({ teams, settings, words: pool, seenIds: getSeenWords() });
+    const GameCls = gameMode === 'bomb' ? BombGame : TabuGame;
+    const game = new GameCls({ teams, settings, words: pool, seenIds: getSeenWords() });
     game.wordSet = selectedSetIds.join(',');
     game.wordSetLabel = `${setSummary} (${diffSummary})`;
-    navigate('turnintro', { game });
+    navigate(gameMode === 'bomb' ? 'bombintro' : 'turnintro', { game });
   });
 }

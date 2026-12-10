@@ -4,7 +4,7 @@ import { renderMenu, renderGoodbye, confirmExit } from './screens/menu.js';
 import { renderSettings } from './screens/settings.js';
 import { renderWordSets, renderWordEditor, renderReports } from './screens/wordsets.js';
 import { renderSetup } from './screens/setup.js';
-import { renderTurnIntro, renderPlay, renderResults } from './screens/play.js';
+import { renderTurnIntro, renderPlay, renderResults, renderBombIntro, renderBombPlay } from './screens/play.js';
 import { renderHistory } from './screens/history.js';
 import { initPWA } from './pwa.js';
 import { initTheme } from './theme.js';
@@ -23,6 +23,8 @@ registerScreen('reports', renderReports);
 registerScreen('setup', renderSetup);
 registerScreen('turnintro', renderTurnIntro);
 registerScreen('play', renderPlay);
+registerScreen('bombintro', renderBombIntro);
+registerScreen('bombplay', renderBombPlay);
 registerScreen('results', renderResults);
 registerScreen('history', renderHistory);
 

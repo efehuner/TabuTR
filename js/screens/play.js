@@ -6,7 +6,7 @@ import { PHASE } from '../game.js';
 import { CountdownTimer } from '../timer.js';
 import { WARNING_SECONDS, REPORT_REASONS, DIFFICULTY_MAP } from '../config.js';
 import { esc, uid } from '../utils.js';
-import { playWarning, playTimeUp, playGameOver, playCorrect, playGolden, playTaboo, playPass, unlockAudio, vibrate } from '../sound.js';
+import { playWarning, playTimeUp, playGameOver, playCorrect, playGolden, playTaboo, playPass, playTick, playPassHandoff, playExplosion, unlockAudio, vibrate } from '../sound.js';
 import { launchConfetti } from '../confetti.js';
 
 /* ——— Ortak yardımcılar ——— */
@@ -39,7 +39,7 @@ function recordSeen(game) {
     poolIds.forEach((id) => set.delete(id));
     used.forEach((id) => set.add(id));
   }
-  saveSeenWords([...set].slice(-5000));
+  saveSeenWords([...set].slice(-6000));
 }
 
 async function confirmQuit(game) {
@@ -484,4 +484,357 @@ export function renderResults(view, { game }) {
   if (winnerKey !== 'draw') {
     return launchConfetti(view);
   }
+}
+
+function openReportDialog(w) {
+  if (!w) return;
+  const body = document.createElement('form');
+  body.className = 'report-form';
+  const setLabel = w.setName || (w.source === 'custom' ? 'Özel Set' : 'Varsayılan Kelimeler');
+  body.innerHTML = `
+    <p class="muted small">Kart: <b>${esc(w.word)}</b> (${esc(setLabel)}). Bildirim oyunu ve süreyi etkilemez.</p>
+    ${REPORT_REASONS.map((r, i) => `
+      <label class="radio">
+        <input type="radio" name="reason" value="${r.id}" ${i === 0 ? 'checked' : ''} />
+        <span>${r.label}</span>
+      </label>`).join('')}
+    <label class="field">
+      <span>Not (isteğe bağlı)</span>
+      <input name="note" maxlength="140" autocomplete="off" placeholder="Kısa açıklama" />
+    </label>`;
+  const submit = () => {
+    const reason = body.querySelector('input[name="reason"]:checked')?.value || 'other';
+    addReport(w.source, {
+      id: uid('r'),
+      wordId: w.id,
+      word: w.word,
+      taboo: w.taboo.slice(),
+      setName: setLabel,
+      reason,
+      note: body.note.value.trim(),
+      date: Date.now(),
+    });
+    toast('Bildiriminiz kaydedildi. Teşekkürler!', 'success');
+  };
+  const m = openModal({
+    title: 'Hatalı Kelime Bildir',
+    body,
+    className: 'modal-sm',
+    actions: [
+      { label: 'Vazgeç', kind: 'btn-secondary' },
+      { label: 'Bildir', kind: 'btn-primary', onClick: submit },
+    ],
+  });
+  body.addEventListener('submit', (e) => { e.preventDefault(); submit(); m.close(); });
+}
+
+/* ═════════════ Bomba Modu (Sıcak Patates) ═════════════ */
+export function renderBombIntro(view, { game }) {
+  if (!game) return navigate('menu');
+  if (game.phase === PHASE.GAME_OVER) return navigate('results', { game });
+
+  const bomb = game.prepareBomb();
+  if (!bomb) return navigate('results', { game });
+  const team = game.teams[bomb.teamIndex];
+  const roundLabel = game.winMode === 'targetScore'
+    ? `Bomba ${bomb.bombNumber} · Hedef ${game.targetScore}`
+    : `Bomba ${bomb.bombNumber} / ${game.rounds}`;
+
+  const startIdx = game.circleOrder.findIndex(
+    (s) => s.teamKey === bomb.teamKey && s.player === bomb.player,
+  );
+  const rotatedOrder = startIdx > 0
+    ? [...game.circleOrder.slice(startIdx), ...game.circleOrder.slice(0, startIdx)]
+    : game.circleOrder;
+
+  view.classList.add('turn-intro', `bg-${team.key}`);
+  view.innerHTML = `
+    <div class="intro-top">
+      <button class="btn btn-ghost-light btn-sm" type="button" data-action="quit">✕ Oyundan Çık</button>
+      <span class="round-pill">💣 ${roundLabel}</span>
+    </div>
+    <div class="intro-center bomb-intro-center">
+      <div class="intro-team">${esc(team.name)}</div>
+      <div class="intro-player">${esc(bomb.player)}</div>
+      <div class="intro-msg">💣 Bomba Sende Başlıyor!</div>
+
+      <div class="bomb-seating">
+        <div class="bomb-box-title">🪑 Oturma ve El Değiştirme Sırası</div>
+        <div class="seat-chips">
+          ${rotatedOrder.map((s, idx) => `
+            <span class="seat-chip seat-${s.teamKey} ${idx === 0 ? 'seat-start' : ''}">
+              <b>${idx + 1}.</b> ${esc(s.player)}
+            </span>
+          `).join('<span class="seat-arrow" aria-hidden="true">→</span>')}
+        </div>
+      </div>
+
+      <div class="bomb-rules">
+        <div class="bomb-box-title">📖 Nasıl Oynanır?</div>
+        <ol>
+          <li><b>Sıraya Dizilin:</b> Telefonu elden ele verirken kelimeyi görmemek için yukarıdaki sırayla yan yana oturun.</li>
+          <li><b>Anlat ve Devret:</b> Süre 30–60 sn arası gizlidir. Takımın bilince <b>DOĞRU</b>'ya basıp telefonu yanındaki rakibe ver.</li>
+          <li><b>Tabu Cezası:</b> Yasaklı kelime söylersen <b>TABU</b>'ya basılır; bomba sende kalır ve süreden <b>4 sn yanar</b>.</li>
+          <li><b>Patlayan Kaybeder:</b> Sayaç rastgele bir anda hızlanıp kızarır. Elinde patlarsa <b>rakip +1 puan</b> alır!</li>
+        </ol>
+      </div>
+
+      <button class="btn btn-start" type="button" data-action="start">▶ Bombayı Başlat</button>
+    </div>
+    ${scoreboardHTML(game, bomb.teamIndex)}`;
+
+  view.querySelector('[data-action="start"]').addEventListener('click', () => {
+    unlockAudio();
+    navigate('bombplay', { game });
+  });
+  view.querySelector('[data-action="quit"]').addEventListener('click', () => confirmQuit(game));
+}
+
+export function renderBombPlay(view, { game }) {
+  if (!game) return navigate('menu');
+  if (game.phase !== PHASE.READY) {
+    if (game.phase === PHASE.GAME_OVER) return navigate('results', { game });
+    return navigate('bombintro', { game });
+  }
+
+  const settings = getSettings();
+  const bomb = game.current;
+  const started = game.startBomb();
+  let team = game.teams[bomb.teamIndex];
+  let fuseMs = started.fuseSeconds * 1000;
+  let lastTickAt = performance.now();
+  let tickAccum = 0;
+
+  const roundPill = game.winMode === 'targetScore'
+    ? `Bomba ${bomb.bombNumber} · Hedef ${game.targetScore}`
+    : `Bomba ${bomb.bombNumber}/${game.rounds}`;
+
+  view.classList.add('play', `play-${team.key}`);
+  view.innerHTML = `
+    <div class="play-top">
+      <button class="btn btn-ghost btn-sm" type="button" data-action="quit">✕ Çık</button>
+      <div class="play-who" data-who><span class="team-dot dot-${team.key}"></span><b>${esc(bomb.player)}</b> · ${esc(team.name)}</div>
+      <span class="round-pill dark">${roundPill}</span>
+    </div>
+
+    <div class="bomb-badge" data-bomb-badge>
+      <span class="bomb-emoji">💣</span>
+      <span class="bomb-status" data-bomb-status>TİK-TAK...</span>
+    </div>
+
+    <div class="bomb-banner hidden" data-bomb-banner></div>
+
+    <div class="tabu-card card-${team.key}" data-card>
+      <div class="tabu-card-top">
+        <div class="tabu-card-badges">
+          <span class="card-diff hidden" data-card-diff></span>
+        </div>
+        <button class="report-btn" type="button" data-action="report" title="Hatalı Kelime Bildir" aria-label="Hatalı Kelime Bildir">🚩 Bildir</button>
+      </div>
+      <div class="tabu-word" data-word></div>
+      <ul class="tabu-list" data-taboo></ul>
+    </div>
+
+    <div class="turn-stats">
+      <span>🔄 Devir: <b data-handoffs>0</b></span>
+    </div>
+
+    <div class="answer-buttons" data-answers>
+      <button class="btn btn-taboo" type="button" data-answer="taboo">TABU<small>−4 Saniye</small></button>
+      <button class="btn btn-pass" type="button" data-answer="pass">PAS<small data-pass-left></small></button>
+      <button class="btn btn-correct" type="button" data-answer="correct">DOĞRU<small>Rakibe Ver →</small></button>
+    </div>
+
+    ${scoreboardHTML(game, bomb.teamIndex)}
+    <div class="turn-over-root" data-turnover></div>`;
+
+  const $ = (s) => view.querySelector(s);
+  let bannerTimer = null;
+
+  const flashBanner = (msg, kind = 'handoff') => {
+    const el = $('[data-bomb-banner]');
+    if (!el) return;
+    clearTimeout(bannerTimer);
+    el.textContent = msg;
+    el.className = `bomb-banner ${kind === 'penalty' ? 'bomb-banner-bad' : 'bomb-banner-ok'}`;
+    bannerTimer = setTimeout(() => el.classList.add('hidden'), 1400);
+  };
+
+  const showWord = (w) => {
+    if (!w) return;
+    const card = $('[data-card]');
+    const diffEl = $('[data-card-diff]');
+    const diffInfo = w.difficulty && DIFFICULTY_MAP[w.difficulty];
+    if (diffInfo) {
+      diffEl.textContent = diffInfo.label;
+      diffEl.className = `card-diff diff-${diffInfo.id}`;
+    } else {
+      diffEl.textContent = '';
+      diffEl.className = 'card-diff hidden';
+    }
+    $('[data-word]').textContent = w.word;
+    $('[data-taboo]').innerHTML = w.taboo.map((t) => `<li>${esc(t)}</li>`).join('');
+    card.classList.remove('flip');
+    void card.offsetWidth;
+    card.classList.add('flip');
+  };
+
+  const syncTeamUI = () => {
+    team = game.teams[bomb.teamIndex];
+    view.classList.remove('play-blue', 'play-red');
+    view.classList.add(`play-${team.key}`);
+    const card = $('[data-card]');
+    card.classList.remove('card-blue', 'card-red');
+    card.classList.add(`card-${team.key}`);
+    $('[data-who]').innerHTML = `<span class="team-dot dot-${team.key}"></span><b>${esc(bomb.player)}</b> · ${esc(team.name)}`;
+
+    game.teams.forEach((t, idx) => {
+      $(`[data-score="${t.key}"]`).textContent = t.score;
+      const passEl = $(`[data-pass="${t.key}"]`);
+      if (passEl) passEl.textContent = game.unlimitedPasses ? '∞' : t.passesLeft;
+      const scoreBox = $(`.score-${t.key}`);
+      if (scoreBox) scoreBox.classList.toggle('active', idx === bomb.teamIndex);
+    });
+
+    $('[data-handoffs]').textContent = bomb.handoffs;
+    $('[data-pass-left]').textContent = game.unlimitedPasses
+      ? 'Sınırsız'
+      : (game.passMode === 'turn' ? `Bu el: ${bomb.passesLeft}` : `Kalan: ${team.passesLeft}`);
+    $('[data-answer="pass"]').disabled = !game.canPass();
+  };
+
+  showWord(started.word);
+  syncTeamUI();
+
+  const answers = $('[data-answers]');
+  answers.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-answer]');
+    if (!btn || btn.disabled || game.phase !== PHASE.PLAYING) return;
+    const kind = btn.dataset.answer;
+
+    if (kind === 'correct') {
+      const res = game.correct();
+      if (!res) return;
+      if (settings.actionSounds) playPassHandoff();
+      if (settings.vibration) vibrate(25);
+      showWord(res.word);
+      syncTeamUI();
+      flashBanner(`⚡ TELEFONU ${res.team.name.toLocaleUpperCase('tr-TR')}A VER! (${res.player})`, 'handoff');
+    } else if (kind === 'taboo') {
+      const res = game.taboo();
+      if (!res) return;
+      fuseMs = Math.max(0, fuseMs - res.fusePenalty * 1000);
+      if (settings.actionSounds) playTaboo();
+      if (settings.vibration) vibrate([40, 30, 40]);
+      showWord(res.word);
+      syncTeamUI();
+      flashBanner('💥 TABU! −4 SANİYE!', 'penalty');
+      if (fuseMs <= 0) triggerExplosion();
+    } else if (kind === 'pass') {
+      const res = game.pass();
+      if (!res) {
+        toast('Pas hakkınız kalmadı.', 'error');
+        return;
+      }
+      if (settings.actionSounds) playPass();
+      if (settings.vibration) vibrate(15);
+      showWord(res.word);
+      syncTeamUI();
+    }
+  });
+
+  $('[data-action="report"]').addEventListener('click', () => openReportDialog(game.currentWord));
+
+  let wakeLock = null;
+  const requestWakeLock = async () => {
+    try {
+      if (navigator.wakeLock && game.phase === PHASE.PLAYING && !document.hidden) {
+        wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch { /* yok say */ }
+  };
+  const releaseWakeLock = () => {
+    try { wakeLock?.release?.(); } catch { /* yok say */ }
+    wakeLock = null;
+  };
+  requestWakeLock();
+
+  let loopId = 0;
+  const triggerExplosion = () => {
+    clearInterval(loopId);
+    const res = game.explode();
+    if (!res) return;
+    releaseWakeLock();
+    if (settings.endSound || settings.actionSounds) playExplosion();
+    if (settings.vibration) vibrate([180, 70, 220]);
+
+    answers.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    $('[data-action="report"]').disabled = true;
+    view.classList.remove('warning-edge');
+    $('[data-bomb-badge]').classList.remove('bomb-urgent', 'bomb-critical');
+    $('[data-bomb-status]').textContent = '💥 PATLADI!';
+
+    const last = game.phase === PHASE.GAME_OVER;
+    $('[data-turnover]').innerHTML = `
+      <div class="turn-over">
+        <div class="turn-over-box">
+          <h2>💥 Bomba Patladı!</h2>
+          <p class="muted">Bomba <b class="txt-${res.explodedTeam.key}">${esc(res.explodedTeam.name)}</b> (${esc(res.explodedPlayer)}) elinde patladı!<br><b class="txt-${res.winnerTeam.key}">${esc(res.winnerTeam.name)} +1 puan</b> kazandı.</p>
+          <p class="small muted">Toplam devir: <b>${res.handoffs}</b> kez</p>
+          ${scoreboardHTML(game)}
+          <div class="turn-over-actions">
+            <button class="btn btn-secondary" type="button" data-action="exit">Çıkış</button>
+            <button class="btn btn-primary btn-lg" type="button" data-action="continue">${last ? 'Sonuçları Gör' : 'Sonraki Bomba'}</button>
+          </div>
+        </div>
+      </div>`;
+    $('[data-action="continue"]').addEventListener('click', () =>
+      navigate(last ? 'results' : 'bombintro', { game }),
+    );
+    $('[data-action="exit"]').addEventListener('click', async () => {
+      if (last) { navigate('results', { game }); return; }
+      await confirmQuit(game);
+    });
+    $('[data-action="continue"]').focus();
+  };
+
+  loopId = setInterval(() => {
+    if (game.phase !== PHASE.PLAYING) return;
+    const now = performance.now();
+    const dt = now - lastTickAt;
+    lastTickAt = now;
+    fuseMs -= dt;
+    if (fuseMs <= 0) {
+      triggerExplosion();
+      return;
+    }
+
+    const secLeft = fuseMs / 1000;
+    const urgency = secLeft <= started.criticalAt ? 2 : (secLeft <= started.warnAt ? 1 : 0);
+    const interval = urgency === 2 ? 280 : (urgency === 1 ? 520 : 950);
+    tickAccum += dt;
+    if (tickAccum >= interval) {
+      tickAccum %= interval;
+      if (settings.soundAlerts || settings.actionSounds) playTick(urgency);
+    }
+
+    const badge = $('[data-bomb-badge]');
+    badge.classList.toggle('bomb-urgent', urgency >= 1);
+    badge.classList.toggle('bomb-critical', urgency === 2);
+    $('[data-bomb-status]').textContent = urgency === 2
+      ? 'PATLAMAK ÜZERE!'
+      : (urgency === 1 ? 'HIZLANIYOR!' : 'TİK-TAK...');
+    if (settings.visualWarning && urgency === 2) view.classList.add('warning-edge');
+  }, 80);
+
+  $('[data-action="quit"]').addEventListener('click', () => {
+    if (game.phase !== PHASE.PLAYING) return;
+    confirmQuit(game);
+  });
+
+  return () => {
+    clearInterval(loopId);
+    clearTimeout(bannerTimer);
+    releaseWakeLock();
+  };
 }

@@ -337,3 +337,359 @@ export class TabuGame {
     return [...this.usedIds];
   }
 }
+
+/**
+ * Bomba Modu (Sıcak Patates) oyun motoru.
+ * Gizli 30–60 sn süreyle çalışır; doğru bilen telefonu karşı takıma verir,
+ * tabu süreden 4 sn düşer; süre kimin elinde biterse karşı takım +1 puan alır.
+ */
+export class BombGame {
+  constructor({ teams, settings, words, seenIds = [], rng = Math.random }) {
+    if (
+      (teams?.blue?.players?.length || 0) < MIN_PLAYERS_PER_TEAM ||
+      (teams?.red?.players?.length || 0) < MIN_PLAYERS_PER_TEAM
+    ) {
+      throw new Error(`Her iki takımda da en az ${MIN_PLAYERS_PER_TEAM} oyuncu olmalı.`);
+    }
+    if (!words?.length) throw new Error('Kelime havuzu boş.');
+
+    this.mode = 'bomb';
+    this.rng = rng;
+    this.settings = { ...settings };
+    this.winMode = settings.winMode === 'targetScore' ? 'targetScore' : 'rounds';
+    this.rounds = settings.rounds || 5;
+    this.targetScore = Math.max(1, Number(settings.targetScore) || 30);
+
+    if (PASS_MODES.includes(settings.passMode)) {
+      this.passMode = settings.passMode;
+    } else {
+      this.passMode = settings.unlimitedPasses ? 'unlimited' : 'game';
+    }
+    this.unlimitedPasses = this.passMode === 'unlimited';
+    this.turnPasses = clamp(
+      Number(settings.turnPasses) || 3,
+      TURN_PASS_LIMITS.min,
+      TURN_PASS_LIMITS.max,
+    );
+
+    this.bombIndex = 0;
+    this.phase = null;
+    this.startedAt = Date.now();
+
+    this.teams = ['blue', 'red'].map((key) => ({
+      key,
+      name: teams[key].name,
+      players: teams[key].players.slice(),
+      score: 0,
+      passesLeft: this.unlimitedPasses ? Infinity : (Number.isFinite(settings.passes) ? settings.passes : 5),
+      seatOrder: shuffle(teams[key].players, this.rng),
+      seatCursor: 0,
+      lastPlayer: null,
+      playerTurns: Object.fromEntries(teams[key].players.map((p) => [p, 0])),
+    }));
+
+    // Takımların yan yana oturacağı dönüşümlü halka sırası
+    const blueSeats = this.teams[0].seatOrder;
+    const redSeats = this.teams[1].seatOrder;
+    const maxSeats = Math.max(blueSeats.length, redSeats.length);
+    this.circleOrder = [];
+    for (let i = 0; i < maxSeats; i++) {
+      this.circleOrder.push({ teamKey: 'blue', teamName: this.teams[0].name, player: blueSeats[i % blueSeats.length] });
+      this.circleOrder.push({ teamKey: 'red', teamName: this.teams[1].name, player: redSeats[i % redSeats.length] });
+    }
+
+    this.words = words.slice();
+    this.reshuffleCount = 0;
+    this.usedIds = new Set();
+    this.#initBuckets(seenIds);
+
+    this.current = null;
+    this.currentWord = null;
+    this.log = [];
+  }
+
+  #partitionBuckets(list) {
+    const map = new Map();
+    for (const w of list) {
+      const k = w.difficulty || 'none';
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(w);
+    }
+    for (const [k, arr] of map.entries()) {
+      map.set(k, shuffle(arr, this.rng));
+    }
+    return map;
+  }
+
+  #initBuckets(seenIds) {
+    const seen = new Set(seenIds);
+    this.freshBuckets = this.#partitionBuckets(this.words.filter((w) => !seen.has(w.id)));
+    this.oldBuckets = this.#partitionBuckets(this.words.filter((w) => seen.has(w.id)));
+  }
+
+  #pickFromLayer(layer, forbidId = null) {
+    const available = [];
+    for (const [key, arr] of layer.entries()) {
+      if (arr.length > 0) available.push([key, arr]);
+    }
+    if (!available.length) return null;
+
+    let totalWeight = 0;
+    for (const [key] of available) {
+      totalWeight += DIFFICULTY_WEIGHTS[key] || DIFFICULTY_WEIGHTS.default;
+    }
+    let roll = this.rng() * totalWeight;
+    let chosenArr = available[available.length - 1][1];
+    for (const [key, arr] of available) {
+      roll -= DIFFICULTY_WEIGHTS[key] || DIFFICULTY_WEIGHTS.default;
+      if (roll <= 0) {
+        chosenArr = arr;
+        break;
+      }
+    }
+
+    if (forbidId && chosenArr[chosenArr.length - 1].id === forbidId) {
+      if (chosenArr.length > 1) {
+        const lastIdx = chosenArr.length - 1;
+        [chosenArr[lastIdx], chosenArr[lastIdx - 1]] = [chosenArr[lastIdx - 1], chosenArr[lastIdx]];
+      } else {
+        const other = available.find(([, arr]) => arr !== chosenArr);
+        if (other) chosenArr = other[1];
+      }
+    }
+    return chosenArr.pop();
+  }
+
+  #drawWord() {
+    let base = this.#pickFromLayer(this.freshBuckets);
+    if (!base) base = this.#pickFromLayer(this.oldBuckets);
+    if (!base) {
+      const lastId = this.currentWord?.id || null;
+      this.oldBuckets = this.#partitionBuckets(this.words);
+      this.reshuffleCount++;
+      base = this.#pickFromLayer(this.oldBuckets, this.words.length > 1 ? lastId : null);
+    }
+    this.usedIds.add(base.id);
+    const word = { ...base, isGolden: false };
+    this.currentWord = word;
+    return word;
+  }
+
+  #pickPlayer(team) {
+    const player = team.seatOrder[team.seatCursor % team.seatOrder.length];
+    team.seatCursor++;
+    team.lastPlayer = player;
+    team.playerTurns[player] = (team.playerTurns[player] || 0) + 1;
+    return player;
+  }
+
+  get activeTeamIndex() {
+    return this.current ? this.current.teamIndex : (this.bombIndex % 2);
+  }
+
+  get activeTeam() {
+    return this.teams[this.activeTeamIndex];
+  }
+
+  get currentRound() {
+    return this.winMode === 'targetScore'
+      ? this.bombIndex + 1
+      : Math.min(this.rounds, this.bombIndex + 1);
+  }
+
+  get completedRounds() {
+    return this.bombIndex;
+  }
+
+  get remainingRounds() {
+    if (this.winMode === 'targetScore') return null;
+    return Math.max(0, this.rounds - this.bombIndex);
+  }
+
+  get isOver() {
+    return this.phase === PHASE.GAME_OVER;
+  }
+
+  #isGameComplete() {
+    if (this.winMode === 'rounds') return this.bombIndex >= this.rounds;
+    const [blue, red] = this.teams;
+    return Math.max(blue.score, red.score) >= this.targetScore && blue.score !== red.score;
+  }
+
+  prepareBomb() {
+    if (this.#isGameComplete()) {
+      this.phase = PHASE.GAME_OVER;
+      return null;
+    }
+    if (this.phase === PHASE.READY && this.current) return this.current;
+    if (this.phase === PHASE.PLAYING) throw new Error('Aktif bomba bitmeden yeni bomba hazırlanamaz.');
+
+    const teamIndex = this.bombIndex % 2;
+    const team = this.teams[teamIndex];
+    const player = this.#pickPlayer(team);
+    const fuseSeconds = 30 + Math.floor(this.rng() * 31); // 30..60 saniye gizli fitil
+    // Hızlanma ve renk değişimi her elde belli aralıklar içinde rastgele anda gerçekleşir
+    const warnAt = Math.round(fuseSeconds * (0.45 + this.rng() * 0.2));
+    const criticalAt = Math.min(warnAt - 4, Math.max(5, Math.round(fuseSeconds * (0.18 + this.rng() * 0.17))));
+
+    this.current = {
+      bombNumber: this.bombIndex + 1,
+      round: this.currentRound,
+      teamIndex,
+      teamKey: team.key,
+      player,
+      fuseSeconds,
+      warnAt,
+      criticalAt,
+      handoffs: 0,
+      passesLeft: this.passMode === 'turn' ? this.turnPasses : team.passesLeft,
+      playerStats: new Map(),
+      words: [],
+    };
+    this.phase = PHASE.READY;
+    return this.current;
+  }
+
+  startBomb() {
+    if (this.phase !== PHASE.READY || !this.current) return null;
+    this.phase = PHASE.PLAYING;
+    const word = this.#drawWord();
+    return {
+      word,
+      fuseSeconds: this.current.fuseSeconds,
+      warnAt: this.current.warnAt,
+      criticalAt: this.current.criticalAt,
+    };
+  }
+
+  #ensurePlayerStat(player, teamKey) {
+    if (!this.current.playerStats.has(player)) {
+      this.current.playerStats.set(player, {
+        round: this.current.round,
+        teamKey,
+        player,
+        correct: 0,
+        taboo: 0,
+        pass: 0,
+        points: 0,
+      });
+    }
+    return this.current.playerStats.get(player);
+  }
+
+  correct() {
+    if (this.phase !== PHASE.PLAYING) return null;
+    const st = this.#ensurePlayerStat(this.current.player, this.current.teamKey);
+    st.correct++;
+    st.points++;
+    this.current.words.push({ word: this.currentWord.word, result: 'correct' });
+    this.current.handoffs++;
+
+    // Telefonu rakip takıma devret
+    const nextIdx = 1 - this.current.teamIndex;
+    const nextTeam = this.teams[nextIdx];
+    const nextPlayer = this.#pickPlayer(nextTeam);
+    this.current.teamIndex = nextIdx;
+    this.current.teamKey = nextTeam.key;
+    this.current.player = nextPlayer;
+    if (this.passMode === 'turn') {
+      this.current.passesLeft = this.turnPasses;
+    } else if (this.passMode === 'game') {
+      this.current.passesLeft = nextTeam.passesLeft;
+    }
+
+    const word = this.#drawWord();
+    return { word, team: nextTeam, player: nextPlayer };
+  }
+
+  taboo() {
+    if (this.phase !== PHASE.PLAYING) return null;
+    const st = this.#ensurePlayerStat(this.current.player, this.current.teamKey);
+    st.taboo++;
+    this.current.words.push({ word: this.currentWord.word, result: 'taboo' });
+    const word = this.#drawWord();
+    return { word, fusePenalty: 4 };
+  }
+
+  pass() {
+    if (this.phase !== PHASE.PLAYING) return null;
+    const team = this.activeTeam;
+    if (this.passMode === 'turn') {
+      if (this.current.passesLeft <= 0) return null;
+      this.current.passesLeft--;
+    } else if (this.passMode === 'game') {
+      if (team.passesLeft <= 0) return null;
+      team.passesLeft--;
+      this.current.passesLeft = team.passesLeft;
+    }
+    const st = this.#ensurePlayerStat(this.current.player, this.current.teamKey);
+    st.pass++;
+    this.current.words.push({ word: this.currentWord.word, result: 'pass' });
+    const word = this.#drawWord();
+    return { word };
+  }
+
+  canPass() {
+    if (this.phase !== PHASE.PLAYING) return false;
+    if (this.passMode === 'unlimited') return true;
+    if (this.passMode === 'turn') return (this.current?.passesLeft || 0) > 0;
+    return this.activeTeam.passesLeft > 0;
+  }
+
+  explode() {
+    if (this.phase !== PHASE.PLAYING) return null;
+    const explodedIdx = this.current.teamIndex;
+    const winnerIdx = 1 - explodedIdx;
+    const explodedTeam = this.teams[explodedIdx];
+    const winnerTeam = this.teams[winnerIdx];
+    winnerTeam.score += 1;
+
+    // Geçmiş ve liderlik tablosuyla uyumlu tur kayıtları üret
+    const entries = [...this.current.playerStats.values()];
+    if (!entries.length) {
+      entries.push({
+        round: this.current.round,
+        teamKey: explodedTeam.key,
+        player: this.current.player,
+        correct: 0,
+        taboo: 0,
+        pass: 0,
+        points: 0,
+      });
+    }
+    for (const e of entries) {
+      this.log.push({ ...e, teamName: this.teams[e.teamKey === 'blue' ? 0 : 1].name });
+    }
+
+    this.bombIndex++;
+    this.phase = this.#isGameComplete() ? PHASE.GAME_OVER : PHASE.TURN_OVER;
+    this.currentWord = null;
+    return {
+      explodedTeam,
+      winnerTeam,
+      explodedPlayer: this.current.player,
+      handoffs: this.current.handoffs,
+    };
+  }
+
+  getResult() {
+    const [blue, red] = this.teams;
+    let winner = 'draw';
+    if (blue.score > red.score) winner = 'blue';
+    else if (red.score > blue.score) winner = 'red';
+    return {
+      blue: { name: blue.name, score: blue.score, players: blue.players.slice() },
+      red: { name: red.name, score: red.score, players: red.players.slice() },
+      winner,
+      winnerName: winner === 'draw' ? null : this.teams[winner === 'blue' ? 0 : 1].name,
+      roundsPlayed: this.completedRounds,
+      roundsPlanned: this.rounds,
+      winMode: this.winMode,
+      targetScore: this.targetScore,
+    };
+  }
+
+  getUsedWordIds() {
+    return [...this.usedIds];
+  }
+}

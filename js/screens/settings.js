@@ -12,7 +12,7 @@ import {
   DEFAULT_SETTINGS,
 } from '../config.js';
 import { clamp } from '../utils.js';
-import { playWarning, playTimeUp, playCorrect, playTaboo, unlockAudio } from '../sound.js';
+import { playWarning, playTimeUp, playCorrect, playTaboo, playPass, unlockAudio } from '../sound.js';
 import { applyTheme } from '../theme.js';
 
 export function renderSettings(view) {
@@ -125,6 +125,7 @@ export function renderSettings(view) {
         <div class="row-actions">
           <button class="btn btn-ghost btn-sm" type="button" data-test="correct">✨ Doğru sesi</button>
           <button class="btn btn-ghost btn-sm" type="button" data-test="taboo">🚨 Tabu sesi</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-test="pass">⏭ Pas sesi</button>
           <button class="btn btn-ghost btn-sm" type="button" data-test="warning">🔔 Uyarı sesi</button>
           <button class="btn btn-ghost btn-sm" type="button" data-test="end">🔔 Bitiş sesi</button>
         </div>
@@ -226,6 +227,7 @@ export function renderSettings(view) {
   );
   view.querySelector('[data-test="correct"]').addEventListener('click', () => { unlockAudio(); playCorrect(); });
   view.querySelector('[data-test="taboo"]').addEventListener('click', () => { unlockAudio(); playTaboo(); });
+  view.querySelector('[data-test="pass"]').addEventListener('click', () => { unlockAudio(); playPass(); });
   view.querySelector('[data-test="warning"]').addEventListener('click', () => { unlockAudio(); playWarning(); });
   view.querySelector('[data-test="end"]').addEventListener('click', () => { unlockAudio(); playTimeUp(); });
 

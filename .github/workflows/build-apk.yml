@@ -33,7 +33,7 @@ jobs:
           cp -r css js icons /tmp/cap/www/
           cd /tmp/cap
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/share@6
           npx cap init "TabuTR" "com.efehuner.tabutr" --web-dir www
           npx cap add android
 
