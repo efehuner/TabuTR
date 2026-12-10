@@ -1,101 +1,111 @@
 # TabuTR – Türkçe Tabu Oyunu
 
-**TabuTR**, arkadaşlarınızla aynı ortamda oynayabileceğiniz, tamamen Türkçe, mobil uyumlu, çevrimdışı çalışabilen (PWA) ve kendi kelime setlerinizi oluşturabileceğiniz modern bir Tabu web uygulamasıdır.
+**TabuTR**, arkadaşlarınızla aynı ortamda oynayabileceğiniz, tamamen Türkçe, mobil uyumlu, çevrimdışı çalışabilen (PWA & Android APK) ve kendi kelime setlerinizi oluşturup paylaşabileceğiniz modern bir Tabu uygulamasıdır.
 
 ## Projenin Amacı
 
-Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duymadan tarayıcı veya mobil cihaz üzerinden iki takım halinde Tabu oynayabilmesini, oyun kurallarını özelleştirebilmesini, kendi kelime setlerini yönetebilmesini ve verilerini cihazlarında kalıcı olarak saklayabilmesini sağlamaktır.
+Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duymadan tarayıcı veya Android cihaz üzerinden iki takım halinde Tabu oynayabilmesini, farklı oyun modları ve esnek kurallarla oyunu özelleştirebilmesini, çoklu kelime setleri oluşturup arkadaşlarıyla paylaşabilmesini ve tüm verilerini cihazlarında kalıcı olarak saklayabilmesini sağlamaktır.
 
 ## Özellikler
 
-- **Tamamen Türkçe Arayüz:** Bütün menüler, uyarılar, butonlar ve oyun akışı Türkçedir.
+- **Tamamen Türkçe ve Modern Arayüz:**
+  - Açık, Koyu (**Dark Mode**) ve Sistem teması desteği (ana menüden tek dokunuşla tema geçişi).
+  - Tüm menüler, uyarılar, butonlar ve oyun akışı Türkçedir.
 - **İki Takımlı Dönüşümlü Sistem (Mavi & Kırmızı):**
   - Özelleştirilebilir takım adları ve sınırsız oyuncu ekleme/silme.
   - Minimum 4 oyuncu kuralı: Her iki takımda en az 2 oyuncu bulunması zorunludur (2 Mavi + 2 Kırmızı).
-  - Takımlar her zaman dönüşümlü oynar (Mavi Takım başlar).
   - Takım içinde oyuncular rastgele ve adil seçilir; herkes bir kez anlatmadan aynı oyuncu tekrar seçilmez.
-- **Kapsamlı Kelime Seti Yönetimi:**
-  - **Varsayılan Kelimeler:** Günlük hayat, yiyecek & içecek, doğa & hayvanlar, bilim & teknoloji, meslekler, coğrafya ve genel kültür kategorilerinden **221 hazır Türkçe Tabu kartı** (her kartta 1 ana kelime + 5 yasaklı kelime).
-  - **Kendi Kelimelerim:** Kullanıcıya özel kelime seti oluşturma, ekleme, düzenleme ve silme.
-  - **Karışık Mod:** Varsayılan ve özel kelimeleri birlikte kullanabilme.
-  - **Minimum Kelime Koruması:** Oyun başlatılırken seçilen setin yeterliliği kontrol edilir (varsayılan sette en az 20, özel sette en az 10 kelime). Kullanıcı istediği kelimeyi silebilir; ancak kelime sayısı sınırın altındaysa oyun başlatılamaz ve uyarı gösterilir.
-- **Akıllı Kelime Karıştırma:**
-  - Her yeni oyunda kelimeler Fisher–Yates algoritmasıyla karıştırılır.
-  - Aynı oyun içinde gösterilen kelimeler tekrar etmez; havuz bittiğinde yeniden karıştırılır.
-  - Önceki oyunlarda görülmemiş kelimelere öncelik verilir.
-- **Oyun Mekaniği ve Süre Sistemi:**
-  - **DOĞRU (+1 puan)**, **TABU (-1 puan)** ve **PAS (puan değişmez)** aksiyonları.
-  - Takımların puanları ve pas hakları birbirinden bağımsız tutulur; pas hakkı 0 olduğunda PAS butonu devre dışı kalır.
-  - Ayarlanabilir tur süresi (`30`, `45`, `60`, `90`, `120` saniye — varsayılan `60` sn), tur sayısı (`1–20` — varsayılan `5`) ve pas hakkı (`0–30` — varsayılan `5`).
-  - 1 tur, Mavi ve Kırmızı takımın birer kez anlatmasıyla tamamlanır.
-  - **Son 10 Saniye Uyarısı:** Görsel kenarlık/sayaç uyarısı ve Web Audio API ile üretilen düşük seviyeli, tek seferlik bildirim sesi; süre bitişi, oyun sonu bildirim sesleri ve Android titreşim geri bildirimi ayarlardan bağımsız olarak açılıp kapatılabilir.
-- **Android / Mobil Uyumluluk İyileştirmeleri:**
+- **İki Farklı Oyun Modu:**
+  - **🎯 Klasik Tabu:** Sırayla anlatma düzeni; oyun bitişini **Tur Sayısı** (`1–20`) veya **Hedef Puan** (`10–100`) olarak belirleyebilme.
+  - **💣 Bomba Modu (Sıcak Patates):** Oyun başında takımların dönüşümlü **oturma ve el değiştirme sırası** belirlenir. Her el **30–60 saniye** arası gizli bir fitille başlar; süre fitilin rastgele anlarında hızlanıp sarı ve kırmızıya döner. **DOĞRU** bilen telefonu yanındaki rakibe verir, **TABU** süreden **4 saniye yakar**, bomba kimin elinde patlarsa karşı takım **+1 puan** kazanır.
+- **Esnek Oyun Kuralları & Altın Kartlar:**
+  - **3'lü Pas Sistemi:** `Oyun Boyunca` (`0–30`), `Tur Başına` (`1–7`, her yeni turda sıfırlanır) veya `Sınırsız` pas seçeneği.
+  - **Özelleştirilebilir Tabu Cezası:** `Ceza Yok (0)`, `−1 Puan` veya `−2 Puan`.
+  - **⭐ Altın Kartlar (+2 Puan):** İsteğe bağlı açılabilen ve bilindiğinde +2 puan kazandıran bonus kartlar.
+- **4.000 Kartlık Arşiv & 4 Zorluk Seviyesi:**
+  - **Varsayılan Kelimeler:** Günlük hayat, nesneler, yiyecek & içecek, doğa, ünlüler, şirketler & markalar, tarih, bilim, deyimler ve soyut kavramlardan oluşan **4.000 benzersiz Türkçe Tabu kartı** (**1.250 Kolay**, **1.250 Orta**, **750 Zor**, **750 Çok Zor**).
+  - Ana kelimenin parçasını veya kökünü içeren yasaklı kelimelerden arındırılmıştır (**0 örtüşme**).
+  - **Ağırlıklı Zorluk Dağılımı:** Seçili zorluklara göre kartlar dengeli olasılıkla gelir (**Kolay %35 · Orta %35 · Zor %20 · Çok Zor %10**).
+  - Aynı oyun içinde kelimeler tekrar etmez; önceki oyunlarda görülmemiş kelimelere öncelik verilir.
+- **Çoklu Özel Kelime Setleri, Toplu Ekleme & Set Paylaşımı:**
+  - İstenildiği kadar **özel kelime seti** oluşturma, ad/açıklama/renk düzenleme ve oyun kurulumunda birden fazla seti birlikte seçebilme.
+  - **Toplu Kelime Ekleme:** Metin yapıştırma (`Kelime: y1, y2, y3, y4, y5 [zor]`, CSV, noktalı virgül veya Excel/E-Tablolar sekme ayrımı) ve `.txt` / `.csv` / `.json` dosya içe aktarımı ile tek seferde yüzlerce kart ekleme.
+  - **Sunucusuz Mobil Set Paylaşımı:** Özel setleri WhatsApp / Android Paylaşım Menüsü üzerinden veya kopyalanabilir anlaşılır paylaşım mesajıyla gönderme; **📥 Set Al → 📋 Panodan Yapıştır** ile tam WhatsApp mesajından otomatik kod ayıklama veya `.json` içe/dışa aktarma.
+- **Ses Efektleri, Uyarılar ve Görsel Geri Bildirim:**
+  - Web Audio API ile dosya gerektirmeyen **Doğru**, **Altın Doğru**, **Tabu**, **Pas**, **Son 10 Saniye Uyarısı**, **Süre Bitişi / Oyun Sonu** ve **Bomba Tik-Tak / Patlama** sesleri.
+  - Son 10 saniye görsel uyarısı, Android titreşim geri bildirimi ve oyun sonu **Konfeti** animasyonu.
   - Aktif anlatım süresince ekranın kapanmasını önleyen **Wake Lock** desteği.
-  - Hızlı dokunmalarda gecikmeyi ve yanlışlıkla yakınlaştırmayı önleyen `touch-action: manipulation` ve dokunsal titreşim geri bildirimi.
-- **Oyun Sonu Maç Özeti & Günün Yıldızı:**
-  - Oyun sonunda kazanan takım ve puanların yanı sıra toplam doğru/tabu/pas sayıları ve en yüksek net skoru yapan **Günün Yıldızı** oyuncusu gösterilir.
-- **Hatalı Kelime Bildirme:**
-  - Oyun kartı üzerinden oyunu, süreyi, puanı veya pas hakkını etkilemeden hatalı kart bildirimi yapılabilir.
-  - Varsayılan ve kullanıcıya ait kelimeler için yapılan bildirimler ayrı ayrı cihazda saklanır ve görüntülenebilir.
-- **Oyun Geçmişi:**
-  - Tamamlanan oyunların tarihi, takım adları, puanları, kazananı, oynanan tur sayısı ve tur bazlı ayrıntıları cihazda saklanır.
-  - Onay penceresiyle geçmişi temizleme desteği bulunur.
-- **PWA ve Çevrimdışı Destek:**
-  - `manifest.webmanifest` ve Service Worker (`sw.js`) ile mobil cihazlara uygulama gibi yüklenebilir ve internet olmadan oynanabilir.
-  - Tüm ayarlar, özel kelimeler, bildirimler ve oyun geçmişi `LocalStorage` üzerinde kalıcı olarak saklanır.
+- **Oyun Geçmişi, Liderlik Tablosu & Hatalı Kart Bildirimi:**
+  - Tamamlanan oyunların ayrıntılı tur dökümleri, **Günün Yıldızı** ve **📊 Liderlik Tablosu** (En Çok Doğru Bilenler, En Çok Tabu Yapanlar, En Yüksek Takım Skorları).
+  - Oyun sırasında süreyi/puanı etkilemeden hatalı kart bildirimi.
+- **PWA & Android APK Desteği:**
+  - `manifest.webmanifest` ve Service Worker (`sw.js`) ile çevrimdışı oynanabilirlik.
+  - Capacitor 6 + GitHub Actions ile otomatik imzalı `TabuTR.apk` derlemesi ve GitHub Releases yayını.
 
 ## Kullanılan Teknolojiler
 
-- **HTML5 & CSS3:** Responsive (mobil, tablet, masaüstü) tasarım, CSS değişkenleri ve güvenli alan (`safe-area-inset`) desteği.
-- **Saf JavaScript (ES Modülleri):** Herhangi bir harici kütüphane veya derleme (build) adımı gerektirmez.
-- **Web Audio API:** Harici ses dosyasına gerek duymadan hafif uyarı ve bitiş sesleri üretimi.
+- **HTML5 & CSS3:** Responsive tasarım, Açık/Koyu tema değişkenleri, Canvas konfeti animasyonu ve güvenli alan (`safe-area-inset`) desteği.
+- **Saf JavaScript (ES Modülleri):** Derleme (build) adımı olmadan modüler mimari.
+- **Web Audio API:** Harici ses dosyası olmadan sentezlenen oyun sesleri.
+- **CompressionStream / DecompressionStream:** Sunucusuz sıkıştırılmış set paylaşım kodları (`T2:` / `T1:`).
 - **LocalStorage:** Kalıcı istemci tarafı veri saklama.
-- **PWA (Web App Manifest + Service Worker):** Çevrimdışı önbellekleme ve ana ekrana ekleme desteği.
-- **GitHub Actions:** Otomatik GitHub Pages dağıtımı.
+- **Capacitor 6 & GitHub Actions:** Otomatik Android APK derleme (`@capacitor/app`, `@capacitor/share`) ve GitHub Pages yayını.
 
 ## Proje Yapısı
 
 ```text
-Tabu/
+TabuTR/
 ├── index.html                  # Uygulama giriş sayfası
 ├── manifest.webmanifest        # PWA manifest dosyası
 ├── sw.js                       # Çevrimdışı destek için Service Worker
 ├── .nojekyll                   # GitHub Pages statik sunum ayarı
 ├── css/
-│   └── style.css               # Tüm ekranlar için responsive stiller
+│   └── style.css               # Açık/Koyu tema ve tüm ekran stilleri
 ├── icons/                      # SVG ve PNG uygulama ikonları
 ├── js/
-│   ├── app.js                  # Uygulama başlatıcı ve ekran kayıtları
-│   ├── config.js               # Sabitler ve varsayılan ayarlar
-│   ├── game.js                 # DOM'dan bağımsız oyun motoru (TabuGame)
+│   ├── app.js                  # Uygulama başlatıcı, tema, #import işleyici ve geri tuşu
+│   ├── bulkParser.js           # Toplu kelime ve JSON içe aktarma ayrıştırıcısı
+│   ├── confetti.js             # Oyun sonu konfeti animasyonu
+│   ├── config.js               # Sabitler, zorluk ağırlıkları ve varsayılan ayarlar
+│   ├── game.js                 # Oyun motorları (TabuGame ve BombGame)
 │   ├── pwa.js                  # Service Worker kaydı ve yükleme istemi
 │   ├── router.js               # Ekran yönlendiricisi
-│   ├── sound.js                # Web Audio API bildirim sesleri
-│   ├── storage.js              # LocalStorage veri katmanı
+│   ├── share.js                # Sunucusuz set paylaşım kodlayıcı, çözücü ve pano yardımcıları
+│   ├── sound.js                # Web Audio API ses efektleri ve titreşim
+│   ├── storage.js              # LocalStorage veri katmanı ve otomatik sürüm göçü
+│   ├── theme.js                # Açık / Koyu / Sistem tema yönetimi
 │   ├── timer.js                # Geri sayım zamanlayıcısı
-│   ├── ui.js                   # Modal, onay penceresi ve bildirim yardımcıları
-│   ├── utils.js                # Yardımcı fonksiyonlar (shuffle, esc vb.)
+│   ├── ui.js                   # Modal, onay penceresi ve bildirim (toast) yardımcıları
+│   ├── utils.js                # Yardımcı fonksiyonlar (shuffle, esc, norm vb.)
 │   ├── data/
-│   │   └── defaultWords.js     # 221 hazır Türkçe Tabu kartı
+│   │   ├── defaultWords.js     # 4.000 kartlık veri seti birleştiricisi
+│   │   ├── wordsEasy.js        # 1.250 Kolay kart
+│   │   ├── wordsMedium.js      # 1.250 Orta kart
+│   │   ├── wordsHard.js        # 750 Zor kart
+│   │   └── wordsVeryHard.js    # 750 Çok Zor kart
 │   └── screens/
 │       ├── menu.js             # Ana menü ve çıkış ekranı
-│       ├── setup.js            # Takım ve oyuncu kurulum ekranı
-│       ├── play.js             # Oyuncu sırası, Tabu kartı ve sonuç ekranları
-│       ├── wordsets.js         # Kelime setleri, düzenleyici ve bildirimler
-│       ├── settings.js         # Oyun ve ses/uyarı ayarları
-│       └── history.js          # Oyun geçmişi ve ayrıntı ekranı
+│       ├── setup.js            # Takım, oyun modu, çoklu set ve zorluk kurulumu
+│       ├── play.js             # Klasik Tabu, Bomba Modu ve sonuç ekranları
+│       ├── wordsets.js         # Çoklu set yönetimi, toplu ekleme, paylaşım ve bildirimler
+│       ├── settings.js         # Oyun kuralları, pas sistemi, tema ve ses ayarları
+│       └── history.js          # Oyun geçmişi ve liderlik tablosu
 ├── tests/
 │   ├── index.html              # Tarayıcı içi test sayfası
-│   └── tests.js                # Birim ve uçtan uca arayüz testleri
+│   └── tests.js                # 138 birim ve uçtan uca arayüz testi
 ├── tools/
+│   ├── build_words.py          # Kelime derleme ve doğrulama betiği
+│   ├── curate_words.py         # Kelime kürasyon betiği
+│   ├── fix_and_expand_4000.py  # Örtüşme temizleyici ve 4.000 kart oluşturucu
 │   └── make_icons.py           # Bağımlılıksız PNG ikon üretici
 └── .github/workflows/
+    ├── build-apk.yml           # Capacitor Android APK derleme ve Release iş akışı
     └── pages.yml               # GitHub Pages yayınlama iş akışı
 ```
 
 ## Yerel Ortamda Çalıştırma
 
-Uygulama ES modülleri (`type="module"`) ve Service Worker kullandığı için dosyaları doğrudan çift tıklamak yerine basit bir yerel HTTP sunucusu üzerinden açmanız gerekir.
+Uygulama ES modülleri (`type="module"`) ve Service Worker kullandığı için dosyaları doğrudan çift tıklamak yerine yerel bir HTTP sunucusu üzerinden açmanız gerekir.
 
 ### Python ile (önerilen)
 
@@ -105,10 +115,10 @@ Proje klasöründe terminal açıp şu komutu çalıştırın:
 python -m http.server 8000
 ```
 
-Ardından tarayıcınızda şu adresi açın:
+Ardından tarayıcınızda şu adresleri açabilirsiniz:
 
 - Uygulama: `http://localhost:8000`
-- Otomatik testler: `http://localhost:8000/tests/`
+- Otomatik testler (138 test): `http://localhost:8000/tests/`
 
 ### Node.js veya VS Code ile
 
