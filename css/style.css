@@ -740,7 +740,10 @@ button.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 :root[data-theme="dark"] .bomb-badge,
 :root[data-theme="dark"] .diff-chip,
 :root[data-theme="dark"] .mode-subconfig,
-:root[data-theme="dark"] .minwords-counter { background: #0f172a; border-color: var(--line); }
+:root[data-theme="dark"] .minwords-counter,
+:root[data-theme="dark"] .fb-cat-btn { background: #0f172a; border-color: var(--line); color: var(--ink); }
+:root[data-theme="dark"] .fb-cat-btn.active { background: #18233d; border-color: #60a5fa; color: #93c5fd; }
+:root[data-theme="dark"] .feedback-form textarea { background: #0f172a; color: var(--ink); border-color: rgba(148, 163, 184, 0.24); }
 :root[data-theme="dark"] .minwords-num { color: var(--ink); }
 :root[data-theme="dark"] .bulk-help,
 :root[data-theme="dark"] .share-steps,
@@ -829,3 +832,29 @@ button.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
   background: linear-gradient(180deg, #3b82f6, #2563eb);
   box-shadow: 0 6px 0 #1d4ed8;
 }
+
+/* ——— Geri Bildirim Ekranı ——— */
+.feedback-cats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
+.fb-cat-btn {
+  padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: #f8fafc; font-weight: 700; font-size: 0.9rem; color: var(--ink-2);
+  transition: all 0.15s ease; text-align: center;
+}
+.fb-cat-btn:hover { background: #fff; border-color: rgba(15, 23, 42, 0.22); }
+.fb-cat-btn.active {
+  background: #eff6ff; border-color: var(--blue); color: var(--blue-dark);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.14);
+}
+.feedback-form { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.feedback-form textarea {
+  width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px;
+  font: inherit; color: var(--ink); background: #fff; resize: vertical; min-height: 110px;
+}
+.feedback-form textarea:focus { outline: none; border-color: var(--blue); }
+.char-count { text-align: right; font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.feedback-status {
+  padding: 12px 14px; border-radius: 12px; font-weight: 600; font-size: 0.92rem;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.feedback-status.status-ok { background: #dcfce7; color: #166534; }
+.feedback-status.status-err { background: var(--red-light); color: var(--red-dark); }

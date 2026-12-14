@@ -798,6 +798,25 @@ async function uiTests() {
     await closeModal();
     await waitFor(() => $('.empty-state'), 2000, 'boş geçmiş');
     ok(LS('history').length === 0, 'Onay sonrası geçmiş temizlendi');
+
+    // ——— Geri Bildirim Ekranı ———
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü geri dönüş');
+    click('[data-go="feedback"]');
+    await waitFor(() => $('.screen-feedback'), 2000, 'geri bildirim ekranı');
+    ok($('.topbar-title').textContent.includes('Geri Bildirim') && $$('.fb-cat-btn').length === 4, 'Geri bildirim ekranı başlığı ve 4 kategorisi doğru görüntüleniyor');
+    click('[data-fb-cat="bug"]');
+    ok(
+      $('[data-fb-cat="bug"]').classList.contains('active') &&
+      $('[data-fb-form] textarea').placeholder.includes('hatayı'),
+      'Geri bildirim kategorisi seçilince yer tutucu metin güncelleniyor',
+    );
+    $('[data-fb-form] textarea').value = 'ab';
+    click('[data-fb-submit]');
+    await waitFor(() => $('.toast-error'), 2000, 'kısa mesaj uyarısı');
+    ok($('.toast-error').textContent.includes('en az 5 karakter'), '5 karakterden kısa geri bildirim gönderilmiyor');
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'geri bildirimden menüye dönüş');
   } catch (e) {
     ok(false, 'Arayüz testi hatası: ' + e.message);
   } finally {

@@ -6,6 +6,7 @@ import { renderWordSets, renderWordEditor, renderReports } from './screens/words
 import { renderSetup } from './screens/setup.js';
 import { renderTurnIntro, renderPlay, renderResults, renderBombIntro, renderBombPlay, renderMinWordsIntro, renderMinWordsPlay } from './screens/play.js';
 import { renderHistory } from './screens/history.js';
+import { renderFeedback } from './screens/feedback.js';
 import { initPWA } from './pwa.js';
 import { initTheme } from './theme.js';
 import { getSettings, getCustomSets, createCustomSet } from './storage.js';
@@ -29,6 +30,7 @@ registerScreen('minwordsintro', renderMinWordsIntro);
 registerScreen('minwordsplay', renderMinWordsPlay);
 registerScreen('results', renderResults);
 registerScreen('history', renderHistory);
+registerScreen('feedback', renderFeedback);
 
 initTheme(() => getSettings().theme);
 initPWA();

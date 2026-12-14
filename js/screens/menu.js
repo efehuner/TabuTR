@@ -42,6 +42,7 @@ export function renderMenu(view) {
         <button class="btn btn-menu" data-go="wordsets" type="button">📚 Kelime Setleri</button>
         <button class="btn btn-menu" data-go="settings" type="button">⚙️ Ayarlar</button>
         <button class="btn btn-menu" data-go="history" type="button">🏆 Oyun Geçmişi</button>
+        <button class="btn btn-menu" data-go="feedback" type="button">💬 Geri Bildirim</button>
         <button class="btn btn-menu btn-install hidden" data-action="install" type="button">📲 Uygulamayı Yükle</button>
         <button class="btn btn-menu btn-exit" data-action="exit" type="button">🚪 Çıkış</button>
       </nav>

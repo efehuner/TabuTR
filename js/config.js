@@ -102,3 +102,12 @@ export const SET_COLORS = [
   '#4f46e5',
   '#0d9488',
 ];
+
+export const FEEDBACK_EMAIL = 'tabu.destek@gmail.com';
+export const FEEDBACK_ENDPOINT = 'https://formsubmit.co/ajax/tabu.destek@gmail.com';
+export const FEEDBACK_CATEGORIES = [
+  { id: 'suggestion', label: '💡 İstek / Öneri', placeholder: 'Oyuna eklenmesini istediğiniz özellik veya fikrinizi yazın...' },
+  { id: 'bug', label: '🐛 Hata Bildirimi', placeholder: 'Karşılaştığınız hatayı ve hangi ekranda olduğunu kısaca anlatın...' },
+  { id: 'thanks', label: '❤️ Teşekkür', placeholder: 'Görüşlerinizi ve beğendiğiniz yönleri paylaşın...' },
+  { id: 'word', label: '🚩 Hatalı Kelime', placeholder: 'Hatalı olduğunu düşündüğünüz ana kelime ve yasaklı kelimeleri yazın...' },
+];
