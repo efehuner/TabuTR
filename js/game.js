@@ -404,6 +404,7 @@ export class BombGame {
       this.circleOrder.push({ teamKey: 'blue', teamName: this.teams[0].name, player: blueSeats[i % blueSeats.length] });
       this.circleOrder.push({ teamKey: 'red', teamName: this.teams[1].name, player: redSeats[i % redSeats.length] });
     }
+    this.circleCursor = 0;
 
     this.words = words.slice();
     this.reshuffleCount = 0;
@@ -482,12 +483,14 @@ export class BombGame {
     return word;
   }
 
-  #pickPlayer(team) {
-    const player = team.seatOrder[team.seatCursor % team.seatOrder.length];
-    team.seatCursor++;
-    team.lastPlayer = player;
-    team.playerTurns[player] = (team.playerTurns[player] || 0) + 1;
-    return player;
+  #selectSeat(index) {
+    const seatIndex = index % this.circleOrder.length;
+    const seat = this.circleOrder[seatIndex];
+    const teamIndex = seat.teamKey === 'blue' ? 0 : 1;
+    const team = this.teams[teamIndex];
+    team.lastPlayer = seat.player;
+    team.playerTurns[seat.player] = (team.playerTurns[seat.player] || 0) + 1;
+    return { seatIndex, teamIndex, team, player: seat.player };
   }
 
   get activeTeamIndex() {
@@ -531,9 +534,7 @@ export class BombGame {
     if (this.phase === PHASE.READY && this.current) return this.current;
     if (this.phase === PHASE.PLAYING) throw new Error('Aktif bomba bitmeden yeni bomba hazırlanamaz.');
 
-    const teamIndex = this.bombIndex % 2;
-    const team = this.teams[teamIndex];
-    const player = this.#pickPlayer(team);
+    const { seatIndex, teamIndex, team, player } = this.#selectSeat(this.circleCursor);
     const fuseSeconds = this.bombMin + Math.floor(this.rng() * (this.bombMax - this.bombMin + 1));
     // Hızlanma ve renk değişimi her elde belli aralıklar içinde rastgele anda gerçekleşir
     const warnAt = Math.round(fuseSeconds * (0.45 + this.rng() * 0.2));
@@ -542,6 +543,7 @@ export class BombGame {
     this.current = {
       bombNumber: this.bombIndex + 1,
       round: this.currentRound,
+      seatIndex,
       teamIndex,
       teamKey: team.key,
       player,
@@ -592,10 +594,10 @@ export class BombGame {
     this.current.words.push({ word: this.currentWord.word, result: 'correct' });
     this.current.handoffs++;
 
-    // Telefonu rakip takıma devret
-    const nextIdx = 1 - this.current.teamIndex;
-    const nextTeam = this.teams[nextIdx];
-    const nextPlayer = this.#pickPlayer(nextTeam);
+    // Telefonu sabit oturma sırasındaki bir sonraki oyuncuya devret
+    this.circleCursor = (this.circleCursor + 1) % this.circleOrder.length;
+    const { seatIndex, teamIndex: nextIdx, team: nextTeam, player: nextPlayer } = this.#selectSeat(this.circleCursor);
+    this.current.seatIndex = seatIndex;
     this.current.teamIndex = nextIdx;
     this.current.teamKey = nextTeam.key;
     this.current.player = nextPlayer;
@@ -669,6 +671,7 @@ export class BombGame {
     }
 
     this.bombIndex++;
+    this.circleCursor = (this.circleCursor + 1) % this.circleOrder.length;
     this.phase = this.#isGameComplete() ? PHASE.GAME_OVER : PHASE.TURN_OVER;
     this.currentWord = null;
     return {

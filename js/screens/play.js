@@ -561,13 +561,6 @@ export function renderBombIntro(view, { game }) {
     ? `Bomba ${bomb.bombNumber} · Hedef ${game.targetScore}`
     : `Bomba ${bomb.bombNumber} / ${game.rounds}`;
 
-  const startIdx = game.circleOrder.findIndex(
-    (s) => s.teamKey === bomb.teamKey && s.player === bomb.player,
-  );
-  const rotatedOrder = startIdx > 0
-    ? [...game.circleOrder.slice(startIdx), ...game.circleOrder.slice(0, startIdx)]
-    : game.circleOrder;
-
   view.classList.add('turn-intro', `bg-${team.key}`);
   view.innerHTML = `
     <div class="intro-top">
@@ -580,10 +573,10 @@ export function renderBombIntro(view, { game }) {
       <div class="intro-msg">💣 Bomba Sende Başlıyor!</div>
 
       <div class="bomb-seating">
-        <div class="bomb-box-title">🪑 Oturma ve El Değiştirme Sırası</div>
+        <div class="bomb-box-title">🪑 Sabit Oturma Sırası (Oyun Boyunca Değişmez)</div>
         <div class="seat-chips">
-          ${rotatedOrder.map((s, idx) => `
-            <span class="seat-chip seat-${s.teamKey} ${idx === 0 ? 'seat-start' : ''}">
+          ${game.circleOrder.map((s, idx) => `
+            <span class="seat-chip seat-${s.teamKey} ${idx === bomb.seatIndex ? 'seat-start' : ''}">
               <b>${idx + 1}.</b> ${esc(s.player)}
             </span>
           `).join('<span class="seat-arrow" aria-hidden="true">→</span>')}

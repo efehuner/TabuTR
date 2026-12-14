@@ -302,7 +302,18 @@ function unitTests() {
   ok(afterTaboo.fusePenalty === 4 && bg.activeTeam.key === 'red', 'Bomba modunda TABU 4 sn ceza keser ve bomba aynı takımda kalır');
   const exp = bg.explode();
   ok(exp.explodedTeam.key === 'red' && exp.winnerTeam.key === 'blue' && bg.teams[0].score === 1, 'Bomba kimin elinde patlarsa karşı takım +1 puan alır');
-  bg.prepareBomb(); bg.startBomb(); bg.explode();
+  const initialCircle = bg.circleOrder.map((s) => `${s.teamKey}:${s.player}`);
+  const b2 = bg.prepareBomb();
+  ok(
+    b2.seatIndex === 2 &&
+    b2.player === bg.circleOrder[2].player &&
+    bg.circleOrder.map((s) => `${s.teamKey}:${s.player}`).join('|') === initialCircle.join('|'),
+    'Bomba modunda oturma sırası oyun boyunca sabit kalır ve sonraki bomba sıradaki oyuncudan devam eder',
+  );
+  bg.startBomb();
+  const afterCorrect2 = bg.correct();
+  ok(afterCorrect2.player === bg.circleOrder[3].player && bg.current.seatIndex === 3, '2. bombada da devir sabit oturma sırasını takip eder');
+  bg.explode();
   ok(bg.phase === PHASE.GAME_OVER, 'Belirlenen bomba sayısı tamamlanınca Bomba Modu biter');
 
   // Bomba modu özel süre aralığı
