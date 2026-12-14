@@ -12,12 +12,14 @@ import { launchConfetti } from '../confetti.js';
 /* ——— Ortak yardımcılar ——— */
 
 function scoreboardHTML(game, activeIdx = null) {
+  const isMinWords = game.mode === 'minwords';
   return `
     <div class="scoreboard">
       ${game.teams.map((t, i) => `
         <div class="score score-${t.key} ${activeIdx === i ? 'active' : ''}">
           <span class="score-name">${esc(t.name)}</span>
           <span class="score-value" data-score="${t.key}">${t.score}</span>
+          ${isMinWords ? '<span class="score-unit">kelime</span>' : ''}
           ${game.passMode === 'turn'
             ? `<span class="score-pass">Tur Başına Pas: <b>${game.turnPasses}</b></span>`
             : `<span class="score-pass">Pas: <b data-pass="${t.key}">${game.unlimitedPasses ? '∞' : t.passesLeft}</b></span>`}
@@ -39,7 +41,7 @@ function recordSeen(game) {
     poolIds.forEach((id) => set.delete(id));
     used.forEach((id) => set.add(id));
   }
-  saveSeenWords([...set].slice(-6000));
+  saveSeenWords([...set].slice(-7000));
 }
 
 async function confirmQuit(game) {
@@ -397,6 +399,8 @@ export function renderResults(view, { game }) {
       bluePlayers: r.blue.players,
       redPlayers: r.red.players,
       wordSet: game.wordSet || 'default',
+      mode: game.mode || 'classic',
+      scoreUnit: r.scoreUnit || 'puan',
       wordSetLabel: game.wordSetLabel || '',
       settings: {
         turnTime: game.settings.turnTime,
@@ -406,6 +410,8 @@ export function renderResults(view, { game }) {
         unlimitedPasses: game.unlimitedPasses,
         winMode: game.winMode,
         targetScore: game.targetScore,
+        bombRange: game.bombRangeLabel || null,
+        minWordsPassPenalty: game.passPenalty || null,
       },
       bluePassesLeft: game.teams[0].passesLeft,
       redPassesLeft: game.teams[1].passesLeft,
@@ -438,38 +444,53 @@ export function renderResults(view, { game }) {
     prev.net += Number.isFinite(t.points) ? t.points : (t.correct - t.taboo);
     playerStats.set(t.player, prev);
   }
-  const mvp = [...playerStats.values()].sort((a, b) => (b.net - a.net) || (b.correct - a.correct))[0];
+  const isMinWords = game.mode === 'minwords';
+  const unitLabel = r.scoreUnit || 'puan';
+  const mvp = isMinWords
+    ? [...playerStats.values()].filter((p) => p.correct > 0).sort((a, b) => (a.net - b.net) || (b.correct - a.correct))[0]
+    : [...playerStats.values()].sort((a, b) => (b.net - a.net) || (b.correct - a.correct))[0];
+  const drawSub = isMinWords
+    ? 'İki takım da eşit kelime sayısıyla oyunu tamamladı.'
+    : 'İki takım da eşit puanla oyunu tamamladı.';
+  const winSub = isMinWords ? 'En az kelimeyle harika anlatım!' : 'Tebrikler! Harika bir oyundu.';
 
   view.classList.add('results', `bg-${winnerKey === 'draw' ? 'draw' : winnerKey}`);
   view.innerHTML = `
     <div class="results-wrap">
       <div class="trophy">${winnerKey === 'draw' ? '🤝' : '🏆'}</div>
       <h1 class="results-title">${winnerKey === 'draw' ? 'Berabere!' : `${esc(r.winnerName)} Kazandı!`}</h1>
-      <p class="results-sub">${winnerKey === 'draw' ? 'İki takım da eşit puanla oyunu tamamladı.' : 'Tebrikler! Harika bir oyundu.'}</p>
+      <p class="results-sub">${winnerKey === 'draw' ? drawSub : winSub}</p>
 
       <div class="final-scores">
         <div class="final final-blue ${winnerKey === 'blue' ? 'winner' : ''}">
           <span class="final-name">${esc(r.blue.name)}</span>
           <span class="final-score">${r.blue.score}</span>
-          <span class="final-label">puan</span>
+          <span class="final-label">${unitLabel}</span>
         </div>
         <div class="final-vs">–</div>
         <div class="final final-red ${winnerKey === 'red' ? 'winner' : ''}">
           <span class="final-name">${esc(r.red.name)}</span>
           <span class="final-score">${r.red.score}</span>
-          <span class="final-label">puan</span>
+          <span class="final-label">${unitLabel}</span>
         </div>
       </div>
 
       <p class="results-meta">Oynanan toplam tur: <b>${r.roundsPlayed}</b></p>
 
       <div class="results-highlights">
-        ${mvp && (mvp.correct > 0 || mvp.net > 0) ? `<div class="mvp-line">⭐ Günün Yıldızı: <b>${esc(mvp.name)}</b> (${mvp.correct} doğru${mvp.taboo ? `, ${mvp.taboo} tabu` : ''})</div>` : ''}
-        <div class="totals-row">
-          <span>✔ ${totals.correct} Doğru</span>
-          <span>✖ ${totals.taboo} Tabu</span>
-          <span>⏭ ${totals.pass} Pas</span>
-        </div>
+        ${isMinWords
+          ? `${mvp ? `<div class="mvp-line">⭐ En Az Kelime: <b>${esc(mvp.name)}</b> (${mvp.net} kelime)</div>` : ''}
+             <div class="totals-row">
+               <span>✔ ${totals.correct} Kart</span>
+               <span>⏭ ${totals.pass} Pas</span>
+               <span>💬 ${r.blue.score + r.red.score} Toplam Kelime</span>
+             </div>`
+          : `${mvp && (mvp.correct > 0 || mvp.net > 0) ? `<div class="mvp-line">⭐ Günün Yıldızı: <b>${esc(mvp.name)}</b> (${mvp.correct} doğru${mvp.taboo ? `, ${mvp.taboo} tabu` : ''})</div>` : ''}
+             <div class="totals-row">
+               <span>✔ ${totals.correct} Doğru</span>
+               <span>✖ ${totals.taboo} Tabu</span>
+               <span>⏭ ${totals.pass} Pas</span>
+             </div>`}
       </div>
 
       <div class="results-actions">
@@ -573,7 +594,7 @@ export function renderBombIntro(view, { game }) {
         <div class="bomb-box-title">📖 Nasıl Oynanır?</div>
         <ol>
           <li><b>Sıraya Dizilin:</b> Telefonu elden ele verirken kelimeyi görmemek için yukarıdaki sırayla yan yana oturun.</li>
-          <li><b>Anlat ve Devret:</b> Süre 30–60 sn arası gizlidir. Takımın bilince <b>DOĞRU</b>'ya basıp telefonu yanındaki rakibe ver.</li>
+          <li><b>Anlat ve Devret:</b> Süre ${esc(game.bombRangeLabel || '30–60 sn')} arası gizlidir. Takımın bilince <b>DOĞRU</b>'ya basıp telefonu yanındaki rakibe ver.</li>
           <li><b>Tabu Cezası:</b> Yasaklı kelime söylersen <b>TABU</b>'ya basılır; bomba sende kalır ve süreden <b>4 sn yanar</b>.</li>
           <li><b>Patlayan Kaybeder:</b> Sayaç rastgele bir anda hızlanıp kızarır. Elinde patlarsa <b>rakip +1 puan</b> alır!</li>
         </ol>
@@ -835,6 +856,238 @@ export function renderBombPlay(view, { game }) {
   return () => {
     clearInterval(loopId);
     clearTimeout(bannerTimer);
+    releaseWakeLock();
+  };
+}
+
+/* ═════════════ Az Kelime Modu ═════════════ */
+export function renderMinWordsIntro(view, { game }) {
+  if (!game) return navigate('menu');
+  if (game.phase === PHASE.GAME_OVER) return navigate('results', { game });
+  const turn = game.prepareTurn();
+  if (!turn) return navigate('results', { game });
+  const team = game.teams[turn.teamIndex];
+
+  view.classList.add('turn-intro', `bg-${team.key}`);
+  view.innerHTML = `
+    <div class="intro-top">
+      <button class="btn btn-ghost-light btn-sm" type="button" data-action="quit">✕ Oyundan Çık</button>
+      <span class="round-pill">Tur ${turn.round} / ${game.rounds}</span>
+    </div>
+    <div class="intro-center">
+      <div class="intro-team">${esc(team.name)}</div>
+      <div class="intro-player">${esc(turn.player)}</div>
+      <div class="intro-msg">🗣️ Az Kelimeyle Anlat!</div>
+      <div class="intro-info">
+        <div><span>Anlatılacak</span><b>${game.wordsPerTurn} Kelime</b></div>
+        <div><span>Pas Cezası</span><b>+${game.passPenalty} Kelime</b></div>
+        <div><span>Pas Hakkı</span><b>∞ Sınırsız</b></div>
+      </div>
+      <button class="btn btn-start" type="button" data-action="start">▶ Başlat</button>
+      <p class="intro-note">Yasaklı kelime yok, pas sınırsız! Bu turda <b>${game.wordsPerTurn} kelimeyi</b> en az kelimeyle anlat. Oyun sonunda toplam en az kelime kullanan takım kazanır.</p>
+    </div>
+    ${scoreboardHTML(game, turn.teamIndex)}`;
+
+  view.querySelector('[data-action="start"]').addEventListener('click', () => {
+    unlockAudio();
+    navigate('minwordsplay', { game });
+  });
+  view.querySelector('[data-action="quit"]').addEventListener('click', () => confirmQuit(game));
+}
+
+export function renderMinWordsPlay(view, { game }) {
+  if (!game) return navigate('menu');
+  if (game.phase !== PHASE.READY) {
+    if (game.phase === PHASE.GAME_OVER) return navigate('results', { game });
+    return navigate('minwordsintro', { game });
+  }
+
+  const settings = getSettings();
+  const turn = game.current;
+  const team = game.teams[turn.teamIndex];
+  game.startTurn();
+
+  view.classList.add('play', `play-${team.key}`);
+  view.innerHTML = `
+    <div class="play-top">
+      <button class="btn btn-ghost btn-sm" type="button" data-action="quit">✕ Çık</button>
+      <div class="play-who"><span class="team-dot dot-${team.key}"></span><b>${esc(turn.player)}</b> · ${esc(team.name)}</div>
+      <span class="round-pill dark">Tur ${turn.round}/${game.rounds}</span>
+    </div>
+
+    <div class="minwords-counter">
+      <div class="minwords-count-main">
+        <span class="minwords-num" data-mw-turn>0</span>
+        <span class="minwords-label">Tur Kelimesi</span>
+      </div>
+      <div class="minwords-count-side">
+        <span class="small muted">Bu kart: <b data-mw-card>0</b> kelime</span>
+        <button class="btn btn-secondary btn-sm" type="button" data-action="undo" disabled>−1 Geri Al</button>
+      </div>
+    </div>
+
+    <div class="tabu-card no-taboo card-${team.key}" data-card>
+      <div class="tabu-card-top">
+        <div class="tabu-card-badges">
+          <span class="card-diff hidden" data-card-diff></span>
+        </div>
+        <button class="report-btn" type="button" data-action="report" title="Hatalı Kelime Bildir" aria-label="Hatalı Kelime Bildir">🚩 Bildir</button>
+      </div>
+      <div class="tabu-word" data-word></div>
+      <div class="minwords-hint">🗣️ Yasaklı kelime yok! Söylediğin her kelime için <b>+1 Kelime</b>'ye bas.</div>
+    </div>
+
+    <div class="turn-stats">
+      <span>✔ Kart: <b data-stat="solved">0/${game.wordsPerTurn}</b></span>
+      <span>💬 Bu Kart: <b data-stat="cardWords">0</b></span>
+      <span>⏭ Pas: <b data-stat="pass">0</b></span>
+    </div>
+
+    <div class="answer-buttons minwords-actions" data-answers>
+      <button class="btn btn-pass" type="button" data-answer="pass">PAS<small>+${game.passPenalty} · Sınırsız</small></button>
+      <button class="btn btn-word-plus" type="button" data-action="add-word">+1 KELİME<small>Sayaç Artır</small></button>
+      <button class="btn btn-correct" type="button" data-answer="correct">DOĞRU<small data-mw-correct-sub>${game.wordsPerTurn > 1 ? 'Sonraki Kelime' : 'Turu Bitir'}</small></button>
+    </div>
+
+    ${scoreboardHTML(game, turn.teamIndex)}
+    <div class="turn-over-root" data-turnover></div>`;
+
+  const $ = (s) => view.querySelector(s);
+
+  const showWord = (w) => {
+    if (!w) return;
+    const card = $('[data-card]');
+    const diffEl = $('[data-card-diff]');
+    const diffInfo = w.difficulty && DIFFICULTY_MAP[w.difficulty];
+    if (diffInfo) {
+      diffEl.textContent = diffInfo.label;
+      diffEl.className = `card-diff diff-${diffInfo.id}`;
+    } else {
+      diffEl.textContent = '';
+      diffEl.className = 'card-diff hidden';
+    }
+    $('[data-word]').textContent = w.word;
+    card.classList.remove('flip');
+    void card.offsetWidth;
+    card.classList.add('flip');
+  };
+
+  const updateUI = () => {
+    game.teams.forEach((t) => {
+      $(`[data-score="${t.key}"]`).textContent = t.score;
+      const passEl = $(`[data-pass="${t.key}"]`);
+      if (passEl) passEl.textContent = game.unlimitedPasses ? '∞' : t.passesLeft;
+    });
+    $('[data-mw-turn]').textContent = turn.turnWords;
+    $('[data-mw-card]').textContent = turn.cardWords;
+    $('[data-stat="solved"]').textContent = `${turn.solvedCount}/${game.wordsPerTurn}`;
+    $('[data-stat="cardWords"]').textContent = turn.cardWords;
+    $('[data-stat="pass"]').textContent = turn.pass;
+    $('[data-action="undo"]').disabled = turn.cardWords <= 0 || game.phase !== PHASE.PLAYING;
+    const correctSub = $('[data-mw-correct-sub]');
+    if (correctSub) {
+      correctSub.textContent = (turn.solvedCount + 1) < game.wordsPerTurn ? 'Sonraki Kelime' : 'Turu Bitir';
+    }
+    $('[data-answer="pass"]').disabled = !game.canPass();
+  };
+
+  showWord(game.currentWord);
+  updateUI();
+
+  let wakeLock = null;
+  const requestWakeLock = async () => {
+    try {
+      if (navigator.wakeLock && game.phase === PHASE.PLAYING && !document.hidden) {
+        wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch { /* yok say */ }
+  };
+  const releaseWakeLock = () => {
+    try { wakeLock?.release?.(); } catch { /* yok say */ }
+    wakeLock = null;
+  };
+  requestWakeLock();
+
+  const finishTurn = () => {
+    releaseWakeLock();
+    $('[data-answers]').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    $('[data-action="undo"]').disabled = true;
+    $('[data-action="report"]').disabled = true;
+    updateUI();
+
+    const last = game.phase === PHASE.GAME_OVER;
+    const passText = turn.pass > 0 ? ` (${turn.pass} pas × +${game.passPenalty})` : '';
+    $('[data-turnover]').innerHTML = `
+      <div class="turn-over">
+        <div class="turn-over-box">
+          <h2>✔ Tur Tamamlandı!</h2>
+          <p class="muted"><b>${turn.solvedCount} kelime</b> toplam <b>${turn.turnWords} kelime</b> ile anlatıldı${passText}.</p>
+          ${scoreboardHTML(game)}
+          <div class="turn-over-actions">
+            <button class="btn btn-secondary" type="button" data-action="exit">Çıkış</button>
+            <button class="btn btn-primary btn-lg" type="button" data-action="continue">${last ? 'Sonuçları Gör' : 'Sonraki Sıra'}</button>
+          </div>
+        </div>
+      </div>`;
+    $('[data-action="continue"]').addEventListener('click', () =>
+      navigate(last ? 'results' : 'minwordsintro', { game }),
+    );
+    $('[data-action="exit"]').addEventListener('click', async () => {
+      if (last) { navigate('results', { game }); return; }
+      await confirmQuit(game);
+    });
+    $('[data-action="continue"]').focus();
+  };
+
+  $('[data-action="undo"]').addEventListener('click', () => {
+    if (game.phase !== PHASE.PLAYING) return;
+    game.undoWord();
+    updateUI();
+  });
+
+  $('[data-answers]').addEventListener('click', (e) => {
+    const addBtn = e.target.closest('[data-action="add-word"]');
+    if (addBtn && !addBtn.disabled && game.phase === PHASE.PLAYING) {
+      game.addWord();
+      if (settings.actionSounds) playTick(0);
+      if (settings.vibration) vibrate(10);
+      updateUI();
+      return;
+    }
+    const btn = e.target.closest('[data-answer]');
+    if (!btn || btn.disabled || game.phase !== PHASE.PLAYING) return;
+    const kind = btn.dataset.answer;
+    if (kind === 'pass') {
+      const next = game.pass();
+      if (!next) {
+        toast('Pas hakkınız kalmadı.', 'error');
+        return;
+      }
+      if (settings.actionSounds) playPass();
+      if (settings.vibration) vibrate(15);
+      showWord(next);
+      updateUI();
+    } else if (kind === 'correct') {
+      const res = game.correct();
+      if (!res) return;
+      if (settings.actionSounds) playCorrect();
+      if (settings.vibration) vibrate(20);
+      if (res.finished) {
+        finishTurn();
+      } else {
+        showWord(res.word);
+        updateUI();
+      }
+    }
+  });
+
+  $('[data-action="report"]').addEventListener('click', () => openReportDialog(game.currentWord));
+  $('[data-action="quit"]').addEventListener('click', () => {
+    if (game.phase !== PHASE.PLAYING) return;
+    confirmQuit(game);
+  });
+
+  return () => {
     releaseWakeLock();
   };
 }

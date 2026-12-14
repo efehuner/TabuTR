@@ -1,5 +1,5 @@
 /* TabuTR – Tarayıcı içi otomatik testler (birim + arayüz akışı). */
-import { TabuGame, BombGame, PHASE } from '../js/game.js';
+import { TabuGame, BombGame, MinWordsGame, PHASE } from '../js/game.js';
 import { getBuiltInWords, BUILT_IN_COUNTS_BY_DIFFICULTY } from '../js/data/defaultWords.js';
 import { parseBulkText, parseImportJSON } from '../js/bulkParser.js';
 import { getCustomSets, createCustomSet, updateCustomSet, deleteCustomSet } from '../js/storage.js';
@@ -30,13 +30,13 @@ function newGame({ blue = ['A', 'B', 'C'], red = ['X', 'Y'], rounds = 6, passes 
 function unitTests() {
   // Veri seti
   const data = getBuiltInWords();
-  ok(data.length === 4000, `Varsayılan veri seti tam 4000 kart içeriyor (${data.length})`);
+  ok(data.length === 5000, `Varsayılan veri seti tam 5000 kart içeriyor (${data.length})`);
   ok(
-    BUILT_IN_COUNTS_BY_DIFFICULTY.easy === 1250 &&
-    BUILT_IN_COUNTS_BY_DIFFICULTY.medium === 1250 &&
-    BUILT_IN_COUNTS_BY_DIFFICULTY.hard === 750 &&
-    BUILT_IN_COUNTS_BY_DIFFICULTY.very_hard === 750,
-    'Zorluk dağılımı doğru (Kolay: 1250, Orta: 1250, Zor: 750, Çok Zor: 750)',
+    BUILT_IN_COUNTS_BY_DIFFICULTY.easy === 1500 &&
+    BUILT_IN_COUNTS_BY_DIFFICULTY.medium === 1500 &&
+    BUILT_IN_COUNTS_BY_DIFFICULTY.hard === 1000 &&
+    BUILT_IN_COUNTS_BY_DIFFICULTY.very_hard === 1000,
+    'Zorluk dağılımı doğru (Kolay: 1500, Orta: 1500, Zor: 1000, Çok Zor: 1000)',
   );
   ok(data.every((w) => w.word && w.taboo.length === 5 && w.taboo.every((t) => t.trim()) && w.difficulty), 'Her kartta ana kelime + 5 yasaklı kelime + zorluk seviyesi var');
   const names = data.map((w) => w.word.toLocaleLowerCase('tr-TR'));
@@ -304,6 +304,57 @@ function unitTests() {
   ok(exp.explodedTeam.key === 'red' && exp.winnerTeam.key === 'blue' && bg.teams[0].score === 1, 'Bomba kimin elinde patlarsa karşı takım +1 puan alır');
   bg.prepareBomb(); bg.startBomb(); bg.explode();
   ok(bg.phase === PHASE.GAME_OVER, 'Belirlenen bomba sayısı tamamlanınca Bomba Modu biter');
+
+  // Bomba modu özel süre aralığı
+  const bgCustom = new BombGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['C', 'D'] } },
+    settings: { rounds: 1, passes: 2, winMode: 'rounds', bombRange: '90-120' },
+    words: makeWords(20),
+  });
+  const bc1 = bgCustom.prepareBomb();
+  ok(
+    bc1.fuseSeconds >= 90 && bc1.fuseSeconds <= 120 && bgCustom.bombRangeLabel === '90–120 sn',
+    `Bomba modu 90–120 sn özel süre aralığını uygular (${bc1.fuseSeconds} sn)`,
+  );
+
+  // Az Kelime Modu (MinWordsGame): sınırsız pas + tur başına seçilen kelime sayısı + kümülatif toplam
+  const mw = new MinWordsGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['C', 'D'] } },
+    settings: { rounds: 2, passes: 0, passMode: 'game', minWordsPassPenalty: 5, minWordsPerTurn: 2 },
+    words: makeWords(25),
+  });
+  ok(mw.unlimitedPasses === true && mw.wordsPerTurn === 2, 'Az Kelime Modunda pas her zaman sınırsızdır ve tur başına kelime sayısı ayarlanır');
+  mw.prepareTurn();
+  mw.startTurn();
+  mw.addWord(); mw.addWord(); mw.addWord();
+  mw.undoWord();
+  ok(mw.current.cardWords === 2 && mw.current.turnWords === 2, 'Az Kelime Modunda +1 Kelime ve Geri Al doğru çalışıyor');
+  mw.pass();
+  ok(mw.current.turnWords === 7 && mw.current.cardWords === 0 && mw.canPass() === true, 'Az Kelime Modunda Pas sınırsızdır ve seçilen cezayı (+5) ekler');
+  const c1 = mw.correct(); // 1. kart (cardWords=0 -> min 1 => turnWords=8), tur bitmez!
+  ok(c1.finished === false && mw.phase === PHASE.PLAYING && mw.current.solvedCount === 1, 'Az Kelime Modunda belirlenen kelime sayısına ulaşılmadan tur bitmez');
+  mw.addWord(); mw.addWord(); // 2. kart (+2 => turnWords=10)
+  const c2 = mw.correct();
+  ok(c2.finished === true && mw.teams[0].score === 10, `Az Kelime Modunda hedef kelime sayısı tamamlanınca tur biter ve toplam yazılır (${mw.teams[0].score})`);
+
+  // Kırmızı 1. tur: 2 kartı 1+1 = 2 kelime ile anlatır
+  mw.prepareTurn(); mw.startTurn();
+  mw.addWord(); mw.correct();
+  mw.addWord(); mw.correct();
+  ok(mw.teams[1].score === 2, 'Az Kelime Modunda Kırmızı takım 1. tur skoru doğru');
+
+  // 2. tur: skorlar oyun sonuna kadar kümülatif artar
+  mw.prepareTurn(); mw.startTurn();
+  mw.addWord(); mw.correct();
+  mw.addWord(); mw.addWord(); mw.correct(); // Mavi +3 => 13
+  mw.prepareTurn(); mw.startTurn();
+  mw.addWord(); mw.addWord(); mw.correct();
+  mw.addWord(); mw.addWord(); mw.correct(); // Kırmızı +4 => 6
+  const mwRes = mw.getResult();
+  ok(
+    mw.phase === PHASE.GAME_OVER && mw.teams[0].score === 13 && mw.teams[1].score === 6 && mwRes.winner === 'red' && mwRes.scoreUnit === 'kelime',
+    'Az Kelime Modunda kelime sayısı oyun boyunca artar ve en az toplam kelimeyle bitiren kazanır (6 < 13)',
+  );
 }
 
 async function shareUnitTests() {
@@ -627,12 +678,12 @@ async function uiTests() {
     click('[data-action="back"]');
     await waitFor(() => $('.screen-menu'), 2000, 'menü');
 
-    // Varsayılan set: 4000 kart sayfalama, zorluk filtresi, arama + kaydetmeden çıkış uyarısı
+    // Varsayılan set: 5000 kart sayfalama, zorluk filtresi, arama + kaydetmeden çıkış uyarısı
     click('[data-go="wordsets"]');
     await waitFor(() => $('.screen-wordsets'), 2000, 'setler');
     click('[data-open="default"]');
     await waitFor(() => $('.screen-wordeditor'), 2000, 'varsayılan düzenleyici');
-    ok($('[data-count]').textContent.includes('4000'), 'Varsayılan sette 4000 kart gösteriliyor');
+    ok($('[data-count]').textContent.includes('5000'), 'Varsayılan sette 5000 kart gösteriliyor');
     ok($$('.word-item').length === 80 && !$('.load-more-wrap').classList.contains('hidden'), 'Varsayılan liste sayfalama ile hızlı açılıyor (ilk 80 kart)');
     click('[data-filter-diff="hard"]');
     ok($$('.word-item .diff-badge').every((b) => b.textContent === 'Zor'), 'Düzenleyicide zorluk filtresi çalışıyor');

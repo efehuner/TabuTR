@@ -29,7 +29,7 @@ function showDetail(g) {
       <dl class="detail-grid">
         <dt>Kazanan</dt><dd>${esc(winnerText(g))}</dd>
         <dt>Oynanan tur</dt><dd>${g.roundsPlayed}</dd>
-        ${g.settings ? `<dt>Tur süresi</dt><dd>${g.settings.turnTime} sn</dd><dt>Pas hakkı</dt><dd>${g.settings.unlimitedPasses || g.settings.passMode === 'unlimited' ? 'Sınırsız' : (g.settings.passMode === 'turn' ? `${g.settings.turnPasses} / tur` : `${g.settings.passes} / takım`)}</dd>` : ''}
+        ${g.settings ? `${g.mode === 'bomb' && g.settings.bombRange ? `<dt>Bomba süresi</dt><dd>${esc(g.settings.bombRange)}</dd>` : (g.mode === 'minwords' ? `<dt>Pas cezası</dt><dd>+${g.settings.minWordsPassPenalty || 4} kelime</dd>` : `<dt>Tur süresi</dt><dd>${g.settings.turnTime} sn</dd>`)}<dt>Pas hakkı</dt><dd>${g.settings.unlimitedPasses || g.settings.passMode === 'unlimited' ? 'Sınırsız' : (g.settings.passMode === 'turn' ? `${g.settings.turnPasses} / tur` : `${g.settings.passes} / takım`)}</dd>` : ''}
         ${g.wordSetLabel || g.wordSet ? `<dt>Kelime seti</dt><dd>${esc(g.wordSetLabel || SET_LABELS[g.wordSet] || g.wordSet)}</dd>` : ''}
         ${g.bluePlayers ? `<dt class="txt-blue">${esc(g.blueName)}</dt><dd>${g.bluePlayers.map(esc).join(', ')}</dd>` : ''}
         ${g.redPlayers ? `<dt class="txt-red">${esc(g.redName)}</dt><dd>${g.redPlayers.map(esc).join(', ')}</dd>` : ''}
@@ -38,7 +38,7 @@ function showDetail(g) {
         <h4>Tur Ayrıntıları</h4>
         <div class="table-wrap">
           <table class="turn-table">
-            <thead><tr><th>Tur</th><th>Anlatan</th><th>✔</th><th>✖</th><th>⏭</th><th>Puan</th></tr></thead>
+            <thead><tr><th>Tur</th><th>Anlatan</th><th>✔</th><th>✖</th><th>⏭</th><th>${g.mode === 'minwords' ? 'Kelime' : 'Puan'}</th></tr></thead>
             <tbody>
               ${turns.map((t) => {
                 const pts = Number.isFinite(t.points) ? t.points : (t.correct - t.taboo);
@@ -47,7 +47,7 @@ function showDetail(g) {
                   <td>${t.round}</td>
                   <td><span class="team-dot dot-${t.team}"></span>${esc(t.player)}</td>
                   <td>${t.correct}</td><td>${t.taboo}</td><td>${t.pass}</td>
-                  <td><b>${pts > 0 ? '+' : ''}${pts}</b></td>
+                  <td><b>${g.mode !== 'minwords' && pts > 0 ? '+' : ''}${pts}</b></td>
                 </tr>`;
               }).join('')}
             </tbody>
@@ -65,8 +65,10 @@ function computeLeaderboard(history) {
   const teamScores = [];
 
   for (const g of history) {
-    teamScores.push({ team: g.blueName, score: g.blueScore, date: g.date, key: 'blue' });
-    teamScores.push({ team: g.redName, score: g.redScore, date: g.date, key: 'red' });
+    if (g.mode !== 'minwords') {
+      teamScores.push({ team: g.blueName, score: g.blueScore, date: g.date, key: 'blue' });
+      teamScores.push({ team: g.redName, score: g.redScore, date: g.date, key: 'red' });
+    }
 
     for (const t of (g.turns || [])) {
       totalCorrect += t.correct || 0;

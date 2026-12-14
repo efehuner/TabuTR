@@ -22,6 +22,18 @@ export const THEME_OPTIONS = ['light', 'dark', 'system'];
 export const GOLDEN_CARD_CHANCE = 0.15;
 export const WARNING_SECONDS = 10;
 
+export const BOMB_TIME_RANGES = [
+  { id: '30-60', min: 30, max: 60, label: '30–60 sn' },
+  { id: '60-90', min: 60, max: 90, label: '60–90 sn' },
+  { id: '90-120', min: 90, max: 120, label: '90–120 sn' },
+  { id: '30-90', min: 30, max: 90, label: '30–90 sn' },
+  { id: '60-120', min: 60, max: 120, label: '60–120 sn' },
+  { id: '30-120', min: 30, max: 120, label: '30–120 sn' },
+];
+export const BOMB_TIME_RANGE_MAP = Object.fromEntries(BOMB_TIME_RANGES.map((r) => [r.id, r]));
+export const MIN_WORDS_PASS_PENALTIES = [3, 4, 5];
+export const MIN_WORDS_PER_TURN_LIMITS = { min: 1, max: 10 };
+
 export const DIFFICULTY_WEIGHTS = {
   easy: 35,
   medium: 35,
@@ -40,6 +52,9 @@ export const DEFAULT_SETTINGS = {
   turnPasses: 3,           // Tur başına pas hakkı (1–7)
   unlimitedPasses: false,  // passMode === 'unlimited' ile senkron tutulur
   tabooPenalty: 1,         // 0 | 1 | 2
+  bombRange: '30-60',      // Bomba modu rastgele süre aralığı
+  minWordsPassPenalty: 4,  // Az Kelime modunda pas başına eklenen kelime sayısı (3–5)
+  minWordsPerTurn: 3,      // Az Kelime modunda bir turda anlatılacak kelime sayısı (1–10)
   goldenCards: false,      // Altın kart (+2 puan)
   soundAlerts: true,       // Son 10 saniye sesli uyarısı
   actionSounds: true,      // Doğru / Tabu / Pas buton sesleri

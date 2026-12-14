@@ -12,6 +12,9 @@ import {
   DIFFICULTY_WEIGHTS,
   TURN_PASS_LIMITS,
   PASS_MODES,
+  BOMB_TIME_RANGE_MAP,
+  MIN_WORDS_PASS_PENALTIES,
+  MIN_WORDS_PER_TURN_LIMITS,
 } from './config.js';
 
 export const PHASE = {
@@ -373,6 +376,10 @@ export class BombGame {
     );
 
     this.bombIndex = 0;
+    const range = BOMB_TIME_RANGE_MAP[settings.bombRange] || BOMB_TIME_RANGE_MAP['30-60'];
+    this.bombMin = range.min;
+    this.bombMax = range.max;
+    this.bombRangeLabel = range.label;
     this.phase = null;
     this.startedAt = Date.now();
 
@@ -527,7 +534,7 @@ export class BombGame {
     const teamIndex = this.bombIndex % 2;
     const team = this.teams[teamIndex];
     const player = this.#pickPlayer(team);
-    const fuseSeconds = 30 + Math.floor(this.rng() * 31); // 30..60 saniye gizli fitil
+    const fuseSeconds = this.bombMin + Math.floor(this.rng() * (this.bombMax - this.bombMin + 1));
     // Hızlanma ve renk değişimi her elde belli aralıklar içinde rastgele anda gerçekleşir
     const warnAt = Math.round(fuseSeconds * (0.45 + this.rng() * 0.2));
     const criticalAt = Math.min(warnAt - 4, Math.max(5, Math.round(fuseSeconds * (0.18 + this.rng() * 0.17))));
@@ -686,6 +693,296 @@ export class BombGame {
       roundsPlanned: this.rounds,
       winMode: this.winMode,
       targetScore: this.targetScore,
+    };
+  }
+
+  getUsedWordIds() {
+    return [...this.usedIds];
+  }
+}
+
+/**
+ * Az Kelime Modu oyun motoru.
+ * Yasaklı kelime yoktur; amaç hedef kelimeyi en az kelime söyleyerek anlatmaktır.
+ * +1 Kelime sayacı, PAS (+3/+4/+5 kelime cezası) ve DOĞRU ile tur biter; en az toplam kelimeye sahip takım kazanır.
+ */
+export class MinWordsGame {
+  constructor({ teams, settings, words, seenIds = [], rng = Math.random }) {
+    if (
+      (teams?.blue?.players?.length || 0) < MIN_PLAYERS_PER_TEAM ||
+      (teams?.red?.players?.length || 0) < MIN_PLAYERS_PER_TEAM
+    ) {
+      throw new Error(`Her iki takımda da en az ${MIN_PLAYERS_PER_TEAM} oyuncu olmalı.`);
+    }
+    if (!words?.length) throw new Error('Kelime havuzu boş.');
+
+    this.mode = 'minwords';
+    this.rng = rng;
+    this.settings = { ...settings };
+    this.rounds = settings.rounds || 5;
+    this.totalTurns = this.rounds * 2;
+    const pen = Number(settings.minWordsPassPenalty);
+    this.passPenalty = MIN_WORDS_PASS_PENALTIES.includes(pen) ? pen : 4;
+    this.wordsPerTurn = clamp(
+      Number(settings.minWordsPerTurn) || 3,
+      MIN_WORDS_PER_TURN_LIMITS.min,
+      MIN_WORDS_PER_TURN_LIMITS.max,
+    );
+
+    // Az Kelime modunda pas hakkı her zaman sınırsızdır
+    this.passMode = 'unlimited';
+    this.unlimitedPasses = true;
+    this.turnPasses = Infinity;
+
+    this.turnIndex = 0;
+    this.phase = null;
+    this.startedAt = Date.now();
+
+    this.teams = ['blue', 'red'].map((key) => ({
+      key,
+      name: teams[key].name,
+      players: teams[key].players.slice(),
+      score: 0, // Toplam söylenen kelime sayısı (oyun boyunca artar, en az olan kazanır)
+      passesLeft: Infinity,
+      queue: [],
+      lastPlayer: null,
+      playerTurns: Object.fromEntries(teams[key].players.map((p) => [p, 0])),
+    }));
+
+    this.words = words.slice();
+    this.reshuffleCount = 0;
+    this.usedIds = new Set();
+    this.#initBuckets(seenIds);
+
+    this.current = null;
+    this.currentWord = null;
+    this.log = [];
+  }
+
+  #partitionBuckets(list) {
+    const map = new Map();
+    for (const w of list) {
+      const k = w.difficulty || 'none';
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(w);
+    }
+    for (const [k, arr] of map.entries()) {
+      map.set(k, shuffle(arr, this.rng));
+    }
+    return map;
+  }
+
+  #initBuckets(seenIds) {
+    const seen = new Set(seenIds);
+    this.freshBuckets = this.#partitionBuckets(this.words.filter((w) => !seen.has(w.id)));
+    this.oldBuckets = this.#partitionBuckets(this.words.filter((w) => seen.has(w.id)));
+  }
+
+  #pickFromLayer(layer, forbidId = null) {
+    const available = [];
+    for (const [key, arr] of layer.entries()) {
+      if (arr.length > 0) available.push([key, arr]);
+    }
+    if (!available.length) return null;
+
+    let totalWeight = 0;
+    for (const [key] of available) {
+      totalWeight += DIFFICULTY_WEIGHTS[key] || DIFFICULTY_WEIGHTS.default;
+    }
+    let roll = this.rng() * totalWeight;
+    let chosenArr = available[available.length - 1][1];
+    for (const [key, arr] of available) {
+      roll -= DIFFICULTY_WEIGHTS[key] || DIFFICULTY_WEIGHTS.default;
+      if (roll <= 0) {
+        chosenArr = arr;
+        break;
+      }
+    }
+
+    if (forbidId && chosenArr[chosenArr.length - 1].id === forbidId) {
+      if (chosenArr.length > 1) {
+        const lastIdx = chosenArr.length - 1;
+        [chosenArr[lastIdx], chosenArr[lastIdx - 1]] = [chosenArr[lastIdx - 1], chosenArr[lastIdx]];
+      } else {
+        const other = available.find(([, arr]) => arr !== chosenArr);
+        if (other) chosenArr = other[1];
+      }
+    }
+    return chosenArr.pop();
+  }
+
+  #drawWord() {
+    let base = this.#pickFromLayer(this.freshBuckets);
+    if (!base) base = this.#pickFromLayer(this.oldBuckets);
+    if (!base) {
+      const lastId = this.currentWord?.id || null;
+      this.oldBuckets = this.#partitionBuckets(this.words);
+      this.reshuffleCount++;
+      base = this.#pickFromLayer(this.oldBuckets, this.words.length > 1 ? lastId : null);
+    }
+    this.usedIds.add(base.id);
+    const word = { ...base, isGolden: false };
+    this.currentWord = word;
+    return word;
+  }
+
+  #pickPlayer(team) {
+    if (team.queue.length === 0) {
+      const q = shuffle(team.players, this.rng);
+      if (q.length > 1 && q[0] === team.lastPlayer) {
+        const j = 1 + Math.floor(this.rng() * (q.length - 1));
+        [q[0], q[j]] = [q[j], q[0]];
+      }
+      team.queue = q;
+    }
+    const player = team.queue.shift();
+    team.lastPlayer = player;
+    team.playerTurns[player] = (team.playerTurns[player] || 0) + 1;
+    return player;
+  }
+
+  get activeTeamIndex() {
+    return this.turnIndex % 2;
+  }
+
+  get activeTeam() {
+    return this.teams[this.activeTeamIndex];
+  }
+
+  get currentRound() {
+    return Math.min(this.rounds, Math.floor(this.turnIndex / 2) + 1);
+  }
+
+  get completedRounds() {
+    return Math.floor(this.turnIndex / 2);
+  }
+
+  get remainingRounds() {
+    return Math.max(0, this.rounds - this.completedRounds);
+  }
+
+  get isOver() {
+    return this.phase === PHASE.GAME_OVER;
+  }
+
+  prepareTurn() {
+    if (this.turnIndex >= this.totalTurns) {
+      this.phase = PHASE.GAME_OVER;
+      return null;
+    }
+    if (this.phase === PHASE.READY && this.current) return this.current;
+    if (this.phase === PHASE.PLAYING) throw new Error('Aktif tur bitmeden yeni tur hazırlanamaz.');
+
+    const team = this.activeTeam;
+    const player = this.#pickPlayer(team);
+    this.current = {
+      turnNumber: this.turnIndex + 1,
+      round: this.currentRound,
+      teamIndex: this.activeTeamIndex,
+      teamKey: team.key,
+      player,
+      cardWords: 0,
+      turnWords: 0,
+      solvedCount: 0,
+      pass: 0,
+      passesLeft: Infinity,
+      words: [],
+    };
+    this.phase = PHASE.READY;
+    return this.current;
+  }
+
+  startTurn() {
+    if (this.phase !== PHASE.READY || !this.current) return null;
+    this.phase = PHASE.PLAYING;
+    return this.#drawWord();
+  }
+
+  addWord() {
+    if (this.phase !== PHASE.PLAYING || !this.current) return null;
+    this.current.cardWords++;
+    this.current.turnWords++;
+    return this.current.turnWords;
+  }
+
+  undoWord() {
+    if (this.phase !== PHASE.PLAYING || !this.current) return null;
+    if (this.current.cardWords > 0) {
+      this.current.cardWords--;
+      this.current.turnWords--;
+    }
+    return this.current.turnWords;
+  }
+
+  canPass() {
+    return this.phase === PHASE.PLAYING;
+  }
+
+  pass() {
+    if (this.phase !== PHASE.PLAYING || !this.current) return null;
+    this.current.pass++;
+    this.current.turnWords += this.passPenalty;
+    this.current.cardWords = 0;
+    this.current.words.push({ word: this.currentWord.word, result: 'pass' });
+    return this.#drawWord();
+  }
+
+  correct() {
+    if (this.phase !== PHASE.PLAYING || !this.current) return null;
+    if (this.current.cardWords === 0) {
+      this.current.cardWords = 1;
+      this.current.turnWords += 1;
+    }
+    const usedForCard = this.current.cardWords;
+    this.current.words.push({ word: this.currentWord.word, result: 'correct', wordsUsed: usedForCard });
+    this.current.solvedCount++;
+    this.current.cardWords = 0;
+
+    if (this.current.solvedCount < this.wordsPerTurn) {
+      const nextWord = this.#drawWord();
+      return {
+        finished: false,
+        word: nextWord,
+        solvedCount: this.current.solvedCount,
+        wordsPerTurn: this.wordsPerTurn,
+      };
+    }
+
+    const team = this.activeTeam;
+    team.score += this.current.turnWords;
+    this.log.push({
+      ...this.current,
+      correct: this.current.solvedCount,
+      taboo: 0,
+      points: this.current.turnWords,
+      teamName: team.name,
+    });
+    this.turnIndex++;
+    this.phase = this.turnIndex >= this.totalTurns ? PHASE.GAME_OVER : PHASE.TURN_OVER;
+    this.currentWord = null;
+    return {
+      finished: true,
+      phase: this.phase,
+      solvedCount: this.current.solvedCount,
+      wordsPerTurn: this.wordsPerTurn,
+    };
+  }
+
+  getResult() {
+    const [blue, red] = this.teams;
+    let winner = 'draw';
+    // Az Kelime Modu: en az toplam kelimeye sahip olan kazanır
+    if (blue.score < red.score) winner = 'blue';
+    else if (red.score < blue.score) winner = 'red';
+    return {
+      blue: { name: blue.name, score: blue.score, players: blue.players.slice() },
+      red: { name: red.name, score: red.score, players: red.players.slice() },
+      winner,
+      winnerName: winner === 'draw' ? null : this.teams[winner === 'blue' ? 0 : 1].name,
+      roundsPlayed: this.completedRounds,
+      roundsPlanned: this.rounds,
+      mode: 'minwords',
+      scoreUnit: 'kelime',
     };
   }
 

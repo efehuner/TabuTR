@@ -959,7 +959,7 @@ export function renderWordEditor(view, { setId, type } = {}) {
   view.querySelector('[data-action="restore"]')?.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Orijinal listeyi geri yükle',
-      message: 'Varsayılan kelimelerde yaptığınız tüm değişiklikler silinecek ve 4.000 kartlık orijinal liste yüklenecek. Değişikliği kalıcı yapmak için ardından Kaydet\'e basmanız gerekir.',
+      message: 'Varsayılan kelimelerde yaptığınız tüm değişiklikler silinecek ve 5.000 kartlık orijinal liste yüklenecek. Değişikliği kalıcı yapmak için ardından Kaydet\'e basmanız gerekir.',
       confirmLabel: 'Geri Yükle',
       danger: true,
     });

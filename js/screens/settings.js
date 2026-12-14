@@ -9,6 +9,9 @@ import {
   PASS_LIMITS,
   TURN_PASS_LIMITS,
   TABOO_PENALTIES,
+  BOMB_TIME_RANGES,
+  MIN_WORDS_PASS_PENALTIES,
+  MIN_WORDS_PER_TURN_LIMITS,
   DEFAULT_SETTINGS,
 } from '../config.js';
 import { clamp } from '../utils.js';
@@ -100,6 +103,28 @@ export function renderSettings(view) {
         </div>
 
         ${toggle('goldenCards', 'Altın Kartlar (+2 Puan)', 'Oyun sırasında rastgele çıkan altın kartlar bilindiğinde +2 puan kazandırır.')}
+
+        <div class="setting setting-col">
+          <div class="setting-text">
+            <label>💣 Bomba Modu Süre Aralığı</label>
+            <small>Her el gizli bomba fitili seçtiğiniz aralıktan rastgele belirlenir.</small>
+          </div>
+          <div class="segmented wrap" role="radiogroup" aria-label="Bomba süre aralığı">
+            ${BOMB_TIME_RANGES.map((r) => `<button type="button" role="radio" class="seg" data-bombrange="${r.id}">${r.label}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="setting setting-col">
+          <div class="setting-text">
+            <label>🗣️ Az Kelime Modu Pas Cezası</label>
+            <small>Az Kelime modunda pas hakkı sınırsızdır; her pas toplam kelime sayısına bu cezayı ekler.</small>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="Az kelime pas cezası">
+            ${MIN_WORDS_PASS_PENALTIES.map((p) => `<button type="button" role="radio" class="seg" data-mwpass="${p}">+${p} Kelime</button>`).join('')}
+          </div>
+        </div>
+
+        ${stepper('minWordsPerTurn', '🗣️ Az Kelime: Tur Başına Kelime', `Her turda anlatılması gereken kelime sayısı. (${MIN_WORDS_PER_TURN_LIMITS.min}–${MIN_WORDS_PER_TURN_LIMITS.max}, varsayılan: 3)`, 1)}
       </section>
 
       <section class="card">
@@ -142,6 +167,7 @@ export function renderSettings(view) {
     targetScore: TARGET_SCORE_LIMITS,
     passes: PASS_LIMITS,
     turnPasses: TURN_PASS_LIMITS,
+    minWordsPerTurn: MIN_WORDS_PER_TURN_LIMITS,
   };
 
   const refresh = () => {
@@ -171,13 +197,23 @@ export function renderSettings(view) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', String(on));
     });
+    view.querySelectorAll('[data-bombrange]').forEach((b) => {
+      const on = b.dataset.bombrange === s.bombRange;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    view.querySelectorAll('[data-mwpass]').forEach((b) => {
+      const on = Number(b.dataset.mwpass) === s.minWordsPassPenalty;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
     view.querySelectorAll('[data-theme-opt]').forEach((b) => {
       const on = b.dataset.themeOpt === s.theme;
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', String(on));
     });
 
-    for (const k of ['rounds', 'targetScore', 'passes', 'turnPasses']) {
+    for (const k of ['rounds', 'targetScore', 'passes', 'turnPasses', 'minWordsPerTurn']) {
       view.querySelector(`[data-out="${k}"]`).textContent = s[k];
       const st = view.querySelector(`.stepper[data-key="${k}"]`);
       st.querySelector('[data-step^="-"]').disabled = s[k] <= limits[k].min;
@@ -203,6 +239,12 @@ export function renderSettings(view) {
   );
   view.querySelectorAll('[data-penalty]').forEach((b) =>
     b.addEventListener('click', () => { s.tabooPenalty = Number(b.dataset.penalty); refresh(); }),
+  );
+  view.querySelectorAll('[data-bombrange]').forEach((b) =>
+    b.addEventListener('click', () => { s.bombRange = b.dataset.bombrange; refresh(); }),
+  );
+  view.querySelectorAll('[data-mwpass]').forEach((b) =>
+    b.addEventListener('click', () => { s.minWordsPassPenalty = Number(b.dataset.mwpass); refresh(); }),
   );
   view.querySelectorAll('[data-theme-opt]').forEach((b) =>
     b.addEventListener('click', () => {

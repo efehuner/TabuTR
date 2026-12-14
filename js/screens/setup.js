@@ -5,6 +5,7 @@ import {
   getLastTeams,
   saveLastTeams,
   getSettings,
+  saveSettings,
   getWords,
   getCustomSets,
   getSelectedSetIds,
@@ -15,9 +16,19 @@ import {
   getLastGameMode,
   saveLastGameMode,
 } from '../storage.js';
-import { MIN_WORDS, MIN_PLAYERS_PER_TEAM, DEFAULT_TEAMS, DIFFICULTIES, DIFFICULTY_WEIGHTS } from '../config.js';
-import { esc, norm } from '../utils.js';
-import { TabuGame, BombGame } from '../game.js';
+import {
+  MIN_WORDS,
+  MIN_PLAYERS_PER_TEAM,
+  DEFAULT_TEAMS,
+  DIFFICULTIES,
+  DIFFICULTY_WEIGHTS,
+  BOMB_TIME_RANGES,
+  BOMB_TIME_RANGE_MAP,
+  MIN_WORDS_PASS_PENALTIES,
+  MIN_WORDS_PER_TURN_LIMITS,
+} from '../config.js';
+import { esc, norm, clamp } from '../utils.js';
+import { TabuGame, BombGame, MinWordsGame } from '../game.js';
 
 const MAX_NAME = 24;
 
@@ -75,6 +86,37 @@ export function renderSetup(view) {
               <small>Gizli sayaç! Bil ve telefonu rakibe ver</small>
             </div>
           </button>
+          <button type="button" role="radio" class="mode-card" data-gamemode="minwords" aria-checked="false">
+            <span class="mode-icon">🗣️</span>
+            <div>
+              <b>Az Kelime</b>
+              <small>Yasak yok! En az kelimeyle anlat</small>
+            </div>
+          </button>
+        </div>
+        <div class="mode-subconfig hidden" data-subconfig="bomb">
+          <span class="subconfig-label">💣 Bomba Süre Aralığı:</span>
+          <div class="diff-filter-row">
+            ${BOMB_TIME_RANGES.map((r) => `
+              <button type="button" class="diff-chip" data-setup-bombrange="${r.id}">${r.label}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="mode-subconfig hidden" data-subconfig="minwords">
+          <div class="subconfig-row">
+            <span class="subconfig-label">🎯 Tur Başına Kelime (1–10):</span>
+            <div class="stepper" data-setup-mwcount>
+              <button class="btn btn-step" type="button" data-mw-step="-1" aria-label="Kelime sayısını azalt">−</button>
+              <output data-setup-mwcount-out>${settings.minWordsPerTurn}</output>
+              <button class="btn btn-step" type="button" data-mw-step="1" aria-label="Kelime sayısını artır">+</button>
+            </div>
+          </div>
+          <span class="subconfig-label">🗣️ Pas Geçme Cezası (Pas Hakkı Sınırsız):</span>
+          <div class="diff-filter-row">
+            ${MIN_WORDS_PASS_PENALTIES.map((p) => `
+              <button type="button" class="diff-chip" data-setup-mwpass="${p}">+${p} Kelime</button>
+            `).join('')}
+          </div>
         </div>
         <p class="hint" data-mode-hint></p>
       </section>
@@ -189,11 +231,30 @@ export function renderSetup(view) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', String(on));
     });
+    view.querySelector('[data-subconfig="bomb"]').classList.toggle('hidden', gameMode !== 'bomb');
+    view.querySelector('[data-subconfig="minwords"]').classList.toggle('hidden', gameMode !== 'minwords');
+    view.querySelectorAll('[data-setup-bombrange]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.setupBombrange === settings.bombRange);
+    });
+    view.querySelectorAll('[data-setup-mwpass]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.setupMwpass) === settings.minWordsPassPenalty);
+    });
+    const mwCountOut = view.querySelector('[data-setup-mwcount-out]');
+    if (mwCountOut) {
+      mwCountOut.textContent = settings.minWordsPerTurn;
+      view.querySelector('[data-mw-step="-1"]').disabled = settings.minWordsPerTurn <= MIN_WORDS_PER_TURN_LIMITS.min;
+      view.querySelector('[data-mw-step="1"]').disabled = settings.minWordsPerTurn >= MIN_WORDS_PER_TURN_LIMITS.max;
+    }
     const modeHint = view.querySelector('[data-mode-hint]');
     if (modeHint) {
-      modeHint.textContent = gameMode === 'bomb'
-        ? '💣 Gizli 30–60 sn sayaç! Başlamadan önce oturma sırası belirlenir; doğru bilen telefonu yanındaki rakibe verir, Tabu −4 sn yakar, elinde patlayan kaybeder.'
-        : '';
+      const rangeLbl = (BOMB_TIME_RANGE_MAP[settings.bombRange] || BOMB_TIME_RANGE_MAP['30-60']).label;
+      if (gameMode === 'bomb') {
+        modeHint.textContent = `💣 Gizli ${rangeLbl} sayaç! Başlamadan oturma sırası belirlenir; bilen telefonu rakibe verir, Tabu −4 sn yakar.`;
+      } else if (gameMode === 'minwords') {
+        modeHint.textContent = `🗣️ Yasaklı kelime yok, pas hakkı sınırsız! Her turda ${settings.minWordsPerTurn} kelime anlatılır. Pas +${settings.minWordsPassPenalty} kelime ekler; oyun sonunda en az toplam kelime kullanan takım kazanır!`;
+      } else {
+        modeHint.textContent = '';
+      }
     }
 
     const hint = view.querySelector('[data-set-hint]');
@@ -301,6 +362,34 @@ export function renderSetup(view) {
     }),
   );
 
+  view.querySelectorAll('[data-setup-bombrange]').forEach((b) =>
+    b.addEventListener('click', () => {
+      settings.bombRange = b.dataset.setupBombrange;
+      saveSettings(settings);
+      renderPoolUI();
+    }),
+  );
+
+  view.querySelectorAll('[data-setup-mwpass]').forEach((b) =>
+    b.addEventListener('click', () => {
+      settings.minWordsPassPenalty = Number(b.dataset.setupMwpass);
+      saveSettings(settings);
+      renderPoolUI();
+    }),
+  );
+
+  view.querySelectorAll('[data-mw-step]').forEach((b) =>
+    b.addEventListener('click', () => {
+      settings.minWordsPerTurn = clamp(
+        settings.minWordsPerTurn + Number(b.dataset.mwStep),
+        MIN_WORDS_PER_TURN_LIMITS.min,
+        MIN_WORDS_PER_TURN_LIMITS.max,
+      );
+      saveSettings(settings);
+      renderPoolUI();
+    }),
+  );
+
   view.querySelector('[data-action="manage-sets"]').addEventListener('click', () => navigate('wordsets'));
   view.querySelector('[data-action="settings"]').addEventListener('click', () => navigate('settings'));
   view.querySelectorAll('[data-action="back"], [data-action="back2"]').forEach((b) =>
@@ -349,10 +438,11 @@ export function renderSetup(view) {
     const setSummary = activeSets.map((s) => s.name).join(' + ');
     const diffSummary = diffNames.length === DIFFICULTIES.length ? 'Tüm Zorluklar' : diffNames.join(', ');
 
-    const GameCls = gameMode === 'bomb' ? BombGame : TabuGame;
+    const GameCls = gameMode === 'bomb' ? BombGame : (gameMode === 'minwords' ? MinWordsGame : TabuGame);
     const game = new GameCls({ teams, settings, words: pool, seenIds: getSeenWords() });
     game.wordSet = selectedSetIds.join(',');
     game.wordSetLabel = `${setSummary} (${diffSummary})`;
-    navigate(gameMode === 'bomb' ? 'bombintro' : 'turnintro', { game });
+    const targetScreen = gameMode === 'bomb' ? 'bombintro' : (gameMode === 'minwords' ? 'minwordsintro' : 'turnintro');
+    navigate(targetScreen, { game });
   });
 }

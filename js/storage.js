@@ -12,6 +12,9 @@ import {
   TURN_PASS_LIMITS,
   PASS_MODES,
   TABOO_PENALTIES,
+  BOMB_TIME_RANGE_MAP,
+  MIN_WORDS_PASS_PENALTIES,
+  MIN_WORDS_PER_TURN_LIMITS,
   THEME_OPTIONS,
   DIFFICULTIES,
   DIFFICULTY_MAP,
@@ -82,6 +85,10 @@ export function getSettings() {
   s.turnPasses = clamp(Number(s.turnPasses) || DEFAULT_SETTINGS.turnPasses, TURN_PASS_LIMITS.min, TURN_PASS_LIMITS.max);
   const pen = Number(s.tabooPenalty);
   s.tabooPenalty = TABOO_PENALTIES.includes(pen) ? pen : DEFAULT_SETTINGS.tabooPenalty;
+  if (!BOMB_TIME_RANGE_MAP[s.bombRange]) s.bombRange = DEFAULT_SETTINGS.bombRange;
+  const mwPen = Number(s.minWordsPassPenalty);
+  s.minWordsPassPenalty = MIN_WORDS_PASS_PENALTIES.includes(mwPen) ? mwPen : DEFAULT_SETTINGS.minWordsPassPenalty;
+  s.minWordsPerTurn = clamp(Number(s.minWordsPerTurn) || DEFAULT_SETTINGS.minWordsPerTurn, MIN_WORDS_PER_TURN_LIMITS.min, MIN_WORDS_PER_TURN_LIMITS.max);
   if (!THEME_OPTIONS.includes(s.theme)) s.theme = DEFAULT_SETTINGS.theme;
   for (const k of ['unlimitedPasses', 'goldenCards', 'soundAlerts', 'actionSounds', 'visualWarning', 'endSound', 'vibration']) {
     s[k] = Boolean(s[k]);
@@ -281,10 +288,10 @@ export function saveLastWordSet(v) {
 }
 export function getLastGameMode() {
   const v = read(KEYS.gameMode, 'classic');
-  return v === 'bomb' ? 'bomb' : 'classic';
+  return ['classic', 'bomb', 'minwords'].includes(v) ? v : 'classic';
 }
 export function saveLastGameMode(v) {
-  return write(KEYS.gameMode, v === 'bomb' ? 'bomb' : 'classic');
+  return write(KEYS.gameMode, ['classic', 'bomb', 'minwords'].includes(v) ? v : 'classic');
 }
 
 /* ——— Oyun geçmişi ——— */

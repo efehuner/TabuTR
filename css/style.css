@@ -79,9 +79,9 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.2; }
 .btn-ghost-light { background: rgba(255, 255, 255, 0.14); color: #fff; border-color: rgba(255, 255, 255, 0.14); }
 .btn-ghost-light:hover { background: rgba(255, 255, 255, 0.24); }
 .btn-play {
-  background: linear-gradient(135deg, var(--blue) 0%, #6d28d9 52%, var(--red) 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
   color: #fff;
-  box-shadow: 0 10px 26px rgba(109, 40, 217, 0.34);
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.32);
 }
 .btn-play:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
 .icon-btn {
@@ -175,10 +175,9 @@ button.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 /* ═════════════ Ana menü ═════════════ */
 .screen-menu, .screen-goodbye {
   background:
-    radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.36), transparent 46%),
-    radial-gradient(circle at 88% 88%, rgba(225, 29, 72, 0.34), transparent 48%),
-    radial-gradient(circle at 50% 50%, rgba(124, 58, 237, 0.14), transparent 60%),
-    linear-gradient(160deg, #090d1a 0%, #111827 55%, #1e293b 100%);
+    radial-gradient(circle at 15% 15%, rgba(37, 99, 235, 0.14), transparent 44%),
+    radial-gradient(circle at 85% 85%, rgba(225, 29, 72, 0.11), transparent 46%),
+    linear-gradient(160deg, #0b1120 0%, #131c31 100%);
   color: #fff;
   display: flex; align-items: center; justify-content: center;
 }
@@ -740,6 +739,9 @@ button.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 :root[data-theme="dark"] .mode-card,
 :root[data-theme="dark"] .bomb-badge,
 :root[data-theme="dark"] .diff-chip,
+:root[data-theme="dark"] .mode-subconfig,
+:root[data-theme="dark"] .minwords-counter { background: #0f172a; border-color: var(--line); }
+:root[data-theme="dark"] .minwords-num { color: var(--ink); }
 :root[data-theme="dark"] .bulk-help,
 :root[data-theme="dark"] .share-steps,
 :root[data-theme="dark"] .share-more,
@@ -793,4 +795,37 @@ button.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 }
 @media (min-width: 900px) {
   .tabu-card, .answer-buttons { max-width: 560px !important; }
+}
+
+/* ——— Mod Alt Ayarları & Az Kelime Modu ——— */
+.mode-subconfig {
+  margin-top: 10px; padding: 10px 12px; border-radius: 14px;
+  background: #f8fafc; border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.subconfig-label { font-size: 0.85rem; font-weight: 700; color: var(--ink-2); }
+.subconfig-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+.score-unit { font-size: 0.75rem; font-weight: 700; opacity: 0.9; margin-top: -2px; }
+
+.minwords-counter {
+  width: 100%; max-width: 600px; margin: 0 auto;
+  background: #fff; border: 1.5px solid var(--line); border-radius: 18px;
+  padding: 12px 16px; box-shadow: var(--shadow);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.minwords-count-main { display: flex; align-items: baseline; gap: 10px; }
+.minwords-num { font-size: 2.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.minwords-label { font-size: 0.92rem; font-weight: 700; color: var(--muted); }
+.minwords-count-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+
+.tabu-card.no-taboo .tabu-word { padding: 48px 18px 34px; }
+.minwords-hint {
+  padding: 14px 18px 16px; text-align: center;
+  font-size: 0.92rem; color: var(--muted); line-height: 1.4;
+}
+
+.btn-word-plus {
+  background: linear-gradient(180deg, #3b82f6, #2563eb);
+  box-shadow: 0 6px 0 #1d4ed8;
 }
