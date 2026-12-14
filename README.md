@@ -15,15 +15,16 @@ Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duyma
   - Özelleştirilebilir takım adları ve sınırsız oyuncu ekleme/silme.
   - Minimum 4 oyuncu kuralı: Her iki takımda en az 2 oyuncu bulunması zorunludur (2 Mavi + 2 Kırmızı).
   - Takım içinde oyuncular rastgele ve adil seçilir; herkes bir kez anlatmadan aynı oyuncu tekrar seçilmez.
-- **İki Farklı Oyun Modu:**
+- **Üç Farklı Oyun Modu:**
   - **🎯 Klasik Tabu:** Sırayla anlatma düzeni; oyun bitişini **Tur Sayısı** (`1–20`) veya **Hedef Puan** (`10–100`) olarak belirleyebilme.
-  - **💣 Bomba Modu (Sıcak Patates):** Oyun başında takımların dönüşümlü **oturma ve el değiştirme sırası** belirlenir. Her el **30–60 saniye** arası gizli bir fitille başlar; süre fitilin rastgele anlarında hızlanıp sarı ve kırmızıya döner. **DOĞRU** bilen telefonu yanındaki rakibe verir, **TABU** süreden **4 saniye yakar**, bomba kimin elinde patlarsa karşı takım **+1 puan** kazanır.
+  - **💣 Bomba Modu (Sıcak Patates):** Oyun başında takımların dönüşümlü **oturma ve el değiştirme sırası** belirlenir. Her el seçilen süre aralığından (**30–60**, **60–90**, **90–120**, **30–90**, **60–120** veya **30–120 sn**) gizli bir fitille başlar; süre fitilin rastgele anlarında hızlanıp sarı ve kırmızıya döner. **DOĞRU** bilen telefonu yanındaki rakibe verir, **TABU** süreden **4 saniye yakar**, bomba kimin elinde patlarsa karşı takım **+1 puan** kazanır.
+  - **🗣️ Az Kelime Modu:** Yasaklı kelime ve `TABU` butonu olmadan yalnızca hedef kelimeyi en az kelimeyle anlatma modu. Her turda anlatılacak kelime sayısı (`1–10`) seçilir, pas hakkı sınırsızdır (**+3 / +4 / +5** kelime cezası seçilebilir) ve oyun sonunda toplam en az kelime kullanan takım kazanır.
 - **Esnek Oyun Kuralları & Altın Kartlar:**
   - **3'lü Pas Sistemi:** `Oyun Boyunca` (`0–30`), `Tur Başına` (`1–7`, her yeni turda sıfırlanır) veya `Sınırsız` pas seçeneği.
   - **Özelleştirilebilir Tabu Cezası:** `Ceza Yok (0)`, `−1 Puan` veya `−2 Puan`.
   - **⭐ Altın Kartlar (+2 Puan):** İsteğe bağlı açılabilen ve bilindiğinde +2 puan kazandıran bonus kartlar.
-- **4.000 Kartlık Arşiv & 4 Zorluk Seviyesi:**
-  - **Varsayılan Kelimeler:** Günlük hayat, nesneler, yiyecek & içecek, doğa, ünlüler, şirketler & markalar, tarih, bilim, deyimler ve soyut kavramlardan oluşan **4.000 benzersiz Türkçe Tabu kartı** (**1.250 Kolay**, **1.250 Orta**, **750 Zor**, **750 Çok Zor**).
+- **5.000 Kartlık Arşiv & 4 Zorluk Seviyesi:**
+  - **Varsayılan Kelimeler:** Günlük hayat, nesneler, yiyecek & içecek, doğa, ünlüler, şirketler & markalar, tarih, bilim, deyimler ve soyut kavramlardan oluşan **5.000 benzersiz Türkçe Tabu kartı** (**1.500 Kolay**, **1.500 Orta**, **1.000 Zor**, **1.000 Çok Zor**).
   - Ana kelimenin parçasını veya kökünü içeren yasaklı kelimelerden arındırılmıştır (**0 örtüşme**).
   - **Ağırlıklı Zorluk Dağılımı:** Seçili zorluklara göre kartlar dengeli olasılıkla gelir (**Kolay %35 · Orta %35 · Zor %20 · Çok Zor %10**).
   - Aynı oyun içinde kelimeler tekrar etmez; önceki oyunlarda görülmemiş kelimelere öncelik verilir.
@@ -67,7 +68,7 @@ TabuTR/
 │   ├── bulkParser.js           # Toplu kelime ve JSON içe aktarma ayrıştırıcısı
 │   ├── confetti.js             # Oyun sonu konfeti animasyonu
 │   ├── config.js               # Sabitler, zorluk ağırlıkları ve varsayılan ayarlar
-│   ├── game.js                 # Oyun motorları (TabuGame ve BombGame)
+│   ├── game.js                 # Oyun motorları (TabuGame, BombGame ve MinWordsGame)
 │   ├── pwa.js                  # Service Worker kaydı ve yükleme istemi
 │   ├── router.js               # Ekran yönlendiricisi
 │   ├── share.js                # Sunucusuz set paylaşım kodlayıcı, çözücü ve pano yardımcıları
@@ -78,25 +79,26 @@ TabuTR/
 │   ├── ui.js                   # Modal, onay penceresi ve bildirim (toast) yardımcıları
 │   ├── utils.js                # Yardımcı fonksiyonlar (shuffle, esc, norm vb.)
 │   ├── data/
-│   │   ├── defaultWords.js     # 4.000 kartlık veri seti birleştiricisi
-│   │   ├── wordsEasy.js        # 1.250 Kolay kart
-│   │   ├── wordsMedium.js      # 1.250 Orta kart
-│   │   ├── wordsHard.js        # 750 Zor kart
-│   │   └── wordsVeryHard.js    # 750 Çok Zor kart
+│   │   ├── defaultWords.js     # 5.000 kartlık veri seti birleştiricisi
+│   │   ├── wordsEasy.js        # 1.500 Kolay kart
+│   │   ├── wordsMedium.js      # 1.500 Orta kart
+│   │   ├── wordsHard.js        # 1.000 Zor kart
+│   │   └── wordsVeryHard.js    # 1.000 Çok Zor kart
 │   └── screens/
 │       ├── menu.js             # Ana menü ve çıkış ekranı
 │       ├── setup.js            # Takım, oyun modu, çoklu set ve zorluk kurulumu
-│       ├── play.js             # Klasik Tabu, Bomba Modu ve sonuç ekranları
+│       ├── play.js             # Klasik Tabu, Bomba, Az Kelime ve sonuç ekranları
 │       ├── wordsets.js         # Çoklu set yönetimi, toplu ekleme, paylaşım ve bildirimler
 │       ├── settings.js         # Oyun kuralları, pas sistemi, tema ve ses ayarları
 │       └── history.js          # Oyun geçmişi ve liderlik tablosu
 ├── tests/
 │   ├── index.html              # Tarayıcı içi test sayfası
-│   └── tests.js                # 138 birim ve uçtan uca arayüz testi
+│   └── tests.js                # 143 birim ve uçtan uca arayüz testi
 ├── tools/
 │   ├── build_words.py          # Kelime derleme ve doğrulama betiği
 │   ├── curate_words.py         # Kelime kürasyon betiği
 │   ├── fix_and_expand_4000.py  # Örtüşme temizleyici ve 4.000 kart oluşturucu
+│   ├── expand_5000.py          # 5.000 kart genişletme ve doğrulama betiği
 │   └── make_icons.py           # Bağımlılıksız PNG ikon üretici
 └── .github/workflows/
     ├── build-apk.yml           # Capacitor Android APK derleme ve Release iş akışı
