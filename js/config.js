@@ -111,3 +111,46 @@ export const FEEDBACK_CATEGORIES = [
   { id: 'thanks', label: '❤️ Teşekkür', placeholder: 'Görüşlerinizi ve beğendiğiniz yönleri paylaşın...' },
   { id: 'word', label: '🚩 Hatalı Kelime', placeholder: 'Hatalı olduğunu düşündüğünüz ana kelime ve yasaklı kelimeleri yazın...' },
 ];
+
+/* ═════════════ Sessiz Sinema Sabitleri ═════════════ */
+export const CHARADES_MIN_PLAYERS_PER_TEAM = 1;
+export const CHARADES_PASS_LIMITS = { min: 0, max: 10 };
+export const CHARADES_BONUS_OPTIONS = [1, 2];
+export const CHARADES_SCENE_POINT_OPTIONS = [1, 2, 3];
+
+export const CHARADES_MODES = [
+  { id: 'classic', label: 'Klasik Sessiz Sinema', icon: '🎭', desc: 'Konuşmadan yalnızca hareketlerle kelime anlat' },
+  { id: 'secret_task', label: 'Gizli Görevli', icon: '🕵️', desc: 'Kelimeyi anlatırken gizli görevi de yap (+bonus)' },
+  { id: 'scene', label: 'Sahne & Hikâye', icon: '📖', desc: 'Kısa bir olayı veya sahneyi canlandır (+2 puan)' },
+];
+
+export const CHARADES_DIFFICULTIES = [
+  { id: 'easy', label: 'Kolay' },
+  { id: 'medium', label: 'Orta' },
+  { id: 'hard', label: 'Zor' },
+];
+export const CHARADES_DIFFICULTY_MAP = Object.fromEntries(CHARADES_DIFFICULTIES.map((d) => [d.id, d]));
+
+export const CHARADES_CATEGORIES = [
+  { id: 'hayvanlar', label: '🐾 Hayvanlar' },
+  { id: 'meslekler', label: '👷 Meslekler' },
+  { id: 'sporlar', label: '⚽ Sporlar' },
+  { id: 'filmler', label: '🎬 Filmler' },
+  { id: 'nesneler', label: '📦 Günlük Nesneler' },
+  { id: 'eylemler', label: '🏃 Eylemler' },
+  { id: 'duygular', label: '😊 Duygular' },
+  { id: 'doga', label: '🌿 Doğa' },
+  { id: 'karakterler', label: '🦸 Karakterler' },
+];
+export const CHARADES_CATEGORY_MAP = Object.fromEntries(CHARADES_CATEGORIES.map((c) => [c.id, c]));
+
+export const DEFAULT_CHARADES_SETTINGS = {
+  turnTime: 60,
+  rounds: 5,
+  passes: 3,
+  modes: ['classic'],
+  difficulties: ['easy', 'medium', 'hard'],
+  categories: CHARADES_CATEGORIES.map((c) => c.id),
+  secretTaskBonus: 1,
+  scenePoints: 2,
+};

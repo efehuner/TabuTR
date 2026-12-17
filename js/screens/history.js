@@ -10,6 +10,13 @@ function winnerText(g) {
   return `${g.winner === 'blue' ? g.blueName : g.redName} kazandı`;
 }
 
+function modeBadge(mode) {
+  if (mode === 'charades') return '🎬 Sessiz Sinema';
+  if (mode === 'bomb') return '💣 Bomba';
+  if (mode === 'minwords') return '🗣️ Az Kelime';
+  return '🎯 Tabu';
+}
+
 function showDetail(g) {
   const turns = Array.isArray(g.turns) ? g.turns : [];
   const body = `
@@ -27,6 +34,7 @@ function showDetail(g) {
         </div>
       </div>
       <dl class="detail-grid">
+        <dt>Oyun türü</dt><dd>${modeBadge(g.mode)}</dd>
         <dt>Kazanan</dt><dd>${esc(winnerText(g))}</dd>
         <dt>Oynanan tur</dt><dd>${g.roundsPlayed}</dd>
         ${g.settings ? `${g.mode === 'bomb' && g.settings.bombRange ? `<dt>Bomba süresi</dt><dd>${esc(g.settings.bombRange)}</dd>` : (g.mode === 'minwords' ? `<dt>Pas cezası</dt><dd>+${g.settings.minWordsPassPenalty || 4} kelime</dd>` : `<dt>Tur süresi</dt><dd>${g.settings.turnTime} sn</dd>`)}<dt>Pas hakkı</dt><dd>${g.settings.unlimitedPasses || g.settings.passMode === 'unlimited' ? 'Sınırsız' : (g.settings.passMode === 'turn' ? `${g.settings.turnPasses} / tur` : `${g.settings.passes} / takım`)}</dd>` : ''}
@@ -199,7 +207,10 @@ export function renderHistory(view, { tab = 'games' } = {}) {
               <button class="card history-item win-${g.winner}" type="button" data-idx="${i}">
                 <div class="history-top">
                   <span class="muted small">${esc(formatDate(g.date))}</span>
-                  <span class="badge">${g.roundsPlayed} tur</span>
+                  <div class="row-actions">
+                    <span class="badge">${modeBadge(g.mode)}</span>
+                    <span class="badge">${g.roundsPlayed} tur</span>
+                  </div>
                 </div>
                 <div class="history-score">
                   <span class="txt-blue">${esc(g.blueName)}</span>
@@ -227,7 +238,7 @@ export function renderHistory(view, { tab = 'games' } = {}) {
   view.querySelectorAll('[data-idx]').forEach((b) =>
     b.addEventListener('click', () => showDetail(history[Number(b.dataset.idx)])),
   );
-  view.querySelector('[data-action="play"]')?.addEventListener('click', () => navigate('setup'));
+  view.querySelector('[data-action="play"]')?.addEventListener('click', () => navigate('gameselect'));
   view.querySelectorAll('[data-action="back"], [data-action="back2"]').forEach((b) =>
     b.addEventListener('click', () => navigate('menu')),
   );

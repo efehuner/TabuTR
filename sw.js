@@ -1,5 +1,5 @@
 /* TabuTR – Service Worker: çevrimdışı oynanabilirlik için uygulama dosyalarını önbelleğe alır. */
-const CACHE = 'tabutr-v2.5.3';
+const CACHE = 'tabutr-v2.6.4';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './js/bulkParser.js',
   './js/storage.js',
   './js/game.js',
+  './js/charadesGame.js',
   './js/timer.js',
   './js/sound.js',
   './js/router.js',
@@ -24,6 +25,7 @@ const ASSETS = [
   './js/data/wordsMedium.js',
   './js/data/wordsHard.js',
   './js/data/wordsVeryHard.js',
+  './js/data/charadesData.js',
   './js/screens/menu.js',
   './js/screens/settings.js',
   './js/screens/wordsets.js',
@@ -31,6 +33,10 @@ const ASSETS = [
   './js/screens/play.js',
   './js/screens/history.js',
   './js/screens/feedback.js',
+  './js/screens/gameselect.js',
+  './js/screens/charadesSetup.js',
+  './js/screens/charadesPlay.js',
+  './js/screens/charadesEditor.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

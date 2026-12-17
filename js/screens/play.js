@@ -1,7 +1,7 @@
 /** Oyun ekranları: oyuncu sırası, Tabu kartı, tur sonu ve oyun sonu. */
 import { navigate } from '../router.js';
 import { openModal, confirmDialog, toast } from '../ui.js';
-import { getSettings, addReport, addHistory, getSeenWords, saveSeenWords } from '../storage.js';
+import { getSettings, addReport, addHistory, getSeenWords, saveSeenWords, getSeenCharades, saveSeenCharades } from '../storage.js';
 import { PHASE } from '../game.js';
 import { CountdownTimer } from '../timer.js';
 import { WARNING_SECONDS, REPORT_REASONS, DIFFICULTY_MAP } from '../config.js';
@@ -13,6 +13,7 @@ import { launchConfetti } from '../confetti.js';
 
 function scoreboardHTML(game, activeIdx = null) {
   const isMinWords = game.mode === 'minwords';
+  const isCharades = game.mode === 'charades';
   return `
     <div class="scoreboard">
       ${game.teams.map((t, i) => `
@@ -33,6 +34,12 @@ function recordSeen(game) {
   game._seenRecorded = true;
   const used = game.getUsedWordIds();
   if (!used.length) return;
+  if (game.mode === 'charades') {
+    const set = new Set(getSeenCharades());
+    used.forEach((id) => set.add(id));
+    saveSeenCharades([...set].slice(-2000));
+    return;
+  }
   const set = new Set(getSeenWords());
   used.forEach((id) => set.add(id));
   // Havuzdaki bütün kelimeler görüldüyse döngüyü sıfırla (yalnızca bu oyununkiler kalsın)
@@ -398,21 +405,27 @@ export function renderResults(view, { game }) {
       roundsPlanned: r.roundsPlanned,
       bluePlayers: r.blue.players,
       redPlayers: r.red.players,
-      wordSet: game.wordSet || 'default',
+      wordSet: game.mode === 'charades' ? 'charades' : (game.wordSet || 'default'),
       mode: game.mode || 'classic',
       scoreUnit: r.scoreUnit || 'puan',
-      wordSetLabel: game.wordSetLabel || '',
-      settings: {
-        turnTime: game.settings.turnTime,
-        passMode: game.passMode,
-        passes: game.settings.passes,
-        turnPasses: game.turnPasses,
-        unlimitedPasses: game.unlimitedPasses,
-        winMode: game.winMode,
-        targetScore: game.targetScore,
-        bombRange: game.bombRangeLabel || null,
-        minWordsPassPenalty: game.passPenalty || null,
-      },
+      wordSetLabel: game.mode === 'charades' ? 'Sessiz Sinema' : (game.wordSetLabel || ''),
+      settings: game.mode === 'charades'
+        ? {
+            turnTime: game.settings.turnTime,
+            passMode: 'game',
+            passes: game.passesPerTeam,
+          }
+        : {
+            turnTime: game.settings.turnTime,
+            passMode: game.passMode,
+            passes: game.settings.passes,
+            turnPasses: game.turnPasses,
+            unlimitedPasses: game.unlimitedPasses,
+            winMode: game.winMode,
+            targetScore: game.targetScore,
+            bombRange: game.bombRangeLabel || null,
+            minWordsPassPenalty: game.passPenalty || null,
+          },
       bluePassesLeft: game.teams[0].passesLeft,
       redPassesLeft: game.teams[1].passesLeft,
       turns: game.log.map((t) => ({
@@ -445,6 +458,7 @@ export function renderResults(view, { game }) {
     playerStats.set(t.player, prev);
   }
   const isMinWords = game.mode === 'minwords';
+  const isCharades = game.mode === 'charades';
   const unitLabel = r.scoreUnit || 'puan';
   const mvp = isMinWords
     ? [...playerStats.values()].filter((p) => p.correct > 0).sort((a, b) => (a.net - b.net) || (b.correct - a.correct))[0]
@@ -485,10 +499,10 @@ export function renderResults(view, { game }) {
                <span>⏭ ${totals.pass} Pas</span>
                <span>💬 ${r.blue.score + r.red.score} Toplam Kelime</span>
              </div>`
-          : `${mvp && (mvp.correct > 0 || mvp.net > 0) ? `<div class="mvp-line">⭐ Günün Yıldızı: <b>${esc(mvp.name)}</b> (${mvp.correct} doğru${mvp.taboo ? `, ${mvp.taboo} tabu` : ''})</div>` : ''}
+          : `${mvp && (mvp.correct > 0 || mvp.net > 0) ? `<div class="mvp-line">⭐ Günün Yıldızı: <b>${esc(mvp.name)}</b> (${mvp.correct} doğru${!isCharades && mvp.taboo ? `, ${mvp.taboo} tabu` : ''})</div>` : ''}
              <div class="totals-row">
                <span>✔ ${totals.correct} Doğru</span>
-               <span>✖ ${totals.taboo} Tabu</span>
+               ${isCharades ? '' : `<span>✖ ${totals.taboo} Tabu</span>`}
                <span>⏭ ${totals.pass} Pas</span>
              </div>`}
       </div>
@@ -500,7 +514,7 @@ export function renderResults(view, { game }) {
     </div>`;
 
   view.querySelector('[data-action="menu"]').addEventListener('click', () => navigate('menu'));
-  view.querySelector('[data-action="again"]').addEventListener('click', () => navigate('setup'));
+  view.querySelector('[data-action="again"]').addEventListener('click', () => navigate(isCharades ? 'charadessetup' : 'setup'));
 
   if (winnerKey !== 'draw') {
     return launchConfetti(view);

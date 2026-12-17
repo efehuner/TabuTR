@@ -38,7 +38,7 @@ export function renderMenu(view) {
       <p class="tagline">Anlat, bil, kazan! Yasaklı kelimelere dikkat.</p>
 
       <nav class="menu-buttons">
-        <button class="btn btn-play btn-lg" data-go="setup" type="button">▶ Oyna</button>
+        <button class="btn btn-play btn-lg" data-go="gameselect" type="button">▶ Oyna</button>
         <button class="btn btn-menu" data-go="wordsets" type="button">📚 Kelime Setleri</button>
         <button class="btn btn-menu" data-go="settings" type="button">⚙️ Ayarlar</button>
         <button class="btn btn-menu" data-go="history" type="button">🏆 Oyun Geçmişi</button>

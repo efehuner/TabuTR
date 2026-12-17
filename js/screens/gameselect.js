@@ -1,0 +1,37 @@
+/** Oyun seçimi ekranı: Tabu veya Sessiz Sinema. */
+import { navigate } from '../router.js';
+import { headerHTML } from '../ui.js';
+
+export function renderGameSelect(view) {
+  view.innerHTML = `
+    ${headerHTML('Oyun Seç', { back: true })}
+    <div class="container narrow">
+      <section class="card">
+        <h3 class="section-title">Oynamak istediğiniz oyunu seçin.</h3>
+
+        <div class="gameselect-grid">
+          <button type="button" class="gameselect-card game-tabu" data-select-game="tabu">
+            <span class="gameselect-icon">🎯</span>
+            <div class="gameselect-body">
+              <b>Tabu</b>
+              <small>Yasaklı kelimeleri kullanmadan anlat.</small>
+            </div>
+            <span class="gameselect-arrow" aria-hidden="true">→</span>
+          </button>
+
+          <button type="button" class="gameselect-card game-charades" data-select-game="charades">
+            <span class="gameselect-icon">🎬</span>
+            <div class="gameselect-body">
+              <b>Sessiz Sinema</b>
+              <small>Konuşmadan, hareketlerle anlat.</small>
+            </div>
+            <span class="gameselect-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+    </div>`;
+
+  view.querySelector('[data-select-game="tabu"]').addEventListener('click', () => navigate('setup'));
+  view.querySelector('[data-select-game="charades"]').addEventListener('click', () => navigate('charadessetup'));
+  view.querySelector('[data-action="back"]').addEventListener('click', () => navigate('menu'));
+}

@@ -1,6 +1,8 @@
 /* TabuTR – Tarayıcı içi otomatik testler (birim + arayüz akışı). */
 import { TabuGame, BombGame, MinWordsGame, PHASE } from '../js/game.js';
+import { CharadesGame } from '../js/charadesGame.js';
 import { getBuiltInWords, BUILT_IN_COUNTS_BY_DIFFICULTY } from '../js/data/defaultWords.js';
+import { getBuiltInCharadesWords, getBuiltInCharadesTasks, getBuiltInCharadesScenes } from '../js/data/charadesData.js';
 import { parseBulkText, parseImportJSON } from '../js/bulkParser.js';
 import { getCustomSets, createCustomSet, updateCustomSet, deleteCustomSet } from '../js/storage.js';
 import { encodeSetToCode, decodeSetFromCode, formatShareMessage, buildShareUrl } from '../js/share.js';
@@ -368,6 +370,54 @@ function unitTests() {
   );
 }
 
+function charadesUnitTests() {
+  const cWords = getBuiltInCharadesWords();
+  const cTasks = getBuiltInCharadesTasks();
+  const cScenes = getBuiltInCharadesScenes();
+  ok(cWords.length === 450 && cTasks.length === 120 && cScenes.length === 120, `Sessiz Sinema veri seti hazır (${cWords.length} kelime, ${cTasks.length} görev, ${cScenes.length} sahne)`);
+  ok(new Set(cWords.map((w) => w.word.toLocaleLowerCase('tr-TR'))).size === cWords.length, 'Sessiz Sinema kelimelerinde tekrar yok');
+  ok(new Set(cTasks.map((t) => t.text.toLocaleLowerCase('tr-TR'))).size === cTasks.length, 'Sessiz Sinema görevlerinde tekrar yok');
+  ok(new Set(cScenes.map((s) => s.scene.toLocaleLowerCase('tr-TR'))).size === cScenes.length, 'Sessiz Sinema sahnelerinde tekrar yok');
+
+  // 1 kişi/takım + maksimum 10 pas + Klasik/Gizli Görev/Sahne puanlaması
+  const cg = new CharadesGame({
+    teams: { blue: { name: 'Mavi', players: ['TekOyuncu'] }, red: { name: 'Kırmızı', players: ['RakipOyuncu'] } },
+    settings: { rounds: 1, passes: 25, modes: ['secret_task'], secretTaskBonus: 2, scenePoints: 2 },
+    words: cWords.slice(0, 10),
+    tasks: cTasks.slice(0, 10),
+    scenes: cScenes.slice(0, 10),
+  });
+  ok(cg.passesPerTeam === 10 && cg.teams[0].passesLeft === 10, 'Sessiz Sinema pas hakkı en fazla 10 ile sınırlıdır ve takım başına 1 oyuncu kabul eder');
+  cg.prepareTurn();
+  const card1 = cg.startTurn();
+  ok(card1.type === 'secret_task' && card1.word && card1.task, 'Gizli Görevli modda ana kelime ve gizli görev birlikte sunulur');
+  const card2 = cg.correct({ taskCompleted: true });
+  ok(cg.teams[0].score === 3 && card2.id !== card1.id, 'Gizli görev tamamlanınca +1 kelime +2 bonus (toplam 3) verilir ve yeni karta geçilir');
+  cg.correct({ taskCompleted: false });
+  ok(cg.teams[0].score === 4, 'Gizli görev yapılmadığında yalnızca +1 kelime puanı verilir');
+  cg.pass();
+  ok(cg.teams[0].score === 4 && cg.teams[0].passesLeft === 9, 'Pas puanı değiştirmez ve pas hakkını azaltır');
+  cg.foul();
+  ok(cg.teams[0].score === 3 && cg.current.taboo === 1, 'Konuştu cezası (-1 puan) uygular ve yeni karta geçer');
+  cg.endTurn();
+  ok(cg.phase === PHASE.TURN_OVER && cg.currentCard === null, 'Tur Bitti çağrısı turu sonlandırır');
+
+  // Sahne modu (+2 puan)
+  const sg = new CharadesGame({
+    teams: { blue: { name: 'Mavi', players: ['A'] }, red: { name: 'Kırmızı', players: ['B'] } },
+    settings: { rounds: 1, passes: 2, modes: ['scene'], scenePoints: 2 },
+    scenes: cScenes.slice(0, 10),
+  });
+  sg.prepareTurn();
+  const sc1 = sg.startTurn();
+  ok(sc1.type === 'scene' && sc1.scene && sc1.answer, 'Sahne modunda sahne ve tahmin edilecek cevap gösterilir');
+  sg.correct();
+  ok(sg.teams[0].score === 2, 'Sahne modunda doğru tahmin +2 puan kazandırır');
+  sg.endTurn();
+  sg.prepareTurn(); sg.startTurn(); sg.endTurn();
+  ok(sg.phase === PHASE.GAME_OVER && sg.getResult().mode === 'charades', 'Sessiz Sinema belirlenen tur sonunda biter');
+}
+
 async function shareUnitTests() {
   const sampleSet = {
     name: 'Paylaşım Testi',
@@ -475,7 +525,9 @@ async function uiTests() {
     ok($('.screen-menu') && !$('.modal-overlay'), 'Çıkış onayından vazgeçince menüde kalınıyor');
 
     // ——— Kurulum ———
-    click('[data-go="setup"]');
+    click('[data-go="gameselect"]');
+    await waitFor(() => $('.screen-gameselect'), 2000, 'oyun seçimi');
+    click('[data-select-game="tabu"]');
     await waitFor(() => $('.screen-setup'), 2000, 'kurulum');
     click('[data-action="start"]');
     await waitFor(() => $('.modal-overlay'), 2000, 'oyuncu eksik uyarısı');
@@ -675,7 +727,9 @@ async function uiTests() {
     // Kurulumda yetersiz özel set seçimi & çoklu set seçimi
     click('[data-action="back"]');
     await waitFor(() => $('.screen-menu'), 2000, 'menü');
-    click('[data-go="setup"]');
+    click('[data-go="gameselect"]');
+    await waitFor(() => $('.screen-gameselect'), 2000, 'oyun seçimi 2');
+    click('[data-select-game="tabu"]');
     await waitFor(() => $('.screen-setup'), 2000, 'kurulum çoklu set');
     const custom2Id = LS('sets.custom')[1].id;
     click(`[data-set-id="${custom2Id}"]`);
@@ -817,6 +871,53 @@ async function uiTests() {
     ok($('.toast-error').textContent.includes('en az 5 karakter'), '5 karakterden kısa geri bildirim gönderilmiyor');
     click('[data-action="back"]');
     await waitFor(() => $('.screen-menu'), 2000, 'geri bildirimden menüye dönüş');
+
+    // ——— Sessiz Sinema Akışı ———
+    click('[data-go="gameselect"]');
+    await waitFor(() => $('.screen-gameselect'), 2000, 'oyun seçimi sessiz sinema');
+    click('[data-select-game="charades"]');
+    await waitFor(() => $('.screen-charadessetup'), 2000, 'sessiz sinema kurulum');
+
+    // Kart havuzunu görüntüle, ekle, sil
+    click('[data-action="custom-cards"]');
+    await waitFor(() => $('.screen-charadeseditor'), 2000, 'sessiz sinema kart yöneticisi');
+    ok($('[data-ce-count]').textContent.includes('450'), 'Sessiz Sinema kart yöneticisinde varsayılan 450 kelime listeleniyor');
+    $('[data-ce-add="words"] input[name="word"]').value = 'TestSinemaKart';
+    $('[data-ce-add="words"]').dispatchEvent(new W.Event('submit', { cancelable: true }));
+    await waitFor(() => $('.word-item strong')?.textContent === 'TestSinemaKart', 2000, 'özel kelime eklendi');
+    ok(LS('charades.words').length === 451, 'Sessiz Sinema kelimesi eklendiğinde havuz 451 oluyor');
+    click('[data-ce-del]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'özel kelime silme onayı');
+    await closeModal();
+    ok(LS('charades.words').length === 450, 'Sessiz Sinema kart yöneticisinden kart silinebiliyor');
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-charadessetup'), 2000, 'kuruluma dönüş');
+
+    // Tur sayısını 1, süreyi 30 sn yap ve oyna
+    click('[data-cs-time="30"]');
+    for (let i = 0; i < 6; i++) click('[data-cs-stepper="rounds"] [data-cs-step="-1"]');
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-charadesintro'), 2000, 'sessiz sinema sıra 1');
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-charadesplay'), 2000, 'sessiz sinema oyun 1');
+    click('[data-answer="correct"]');
+    click('[data-answer="pass"]');
+    ok($('[data-score="blue"]').textContent === '1', 'Sessiz Sinema oyun ekranında Doğru puanı artırıyor, Pas değiştirmiyor');
+    click('[data-answer="foul"]');
+    ok($('[data-score="blue"]').textContent === '0', 'Sessiz Sinema oyun ekranında KONUŞTU butonu -1 puan düşüyor');
+    await fastForwardTurn();
+    click('[data-action="continue"]');
+    await waitFor(() => $('.screen-charadesintro'), 2000, 'sessiz sinema sıra 2');
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-charadesplay'), 2000, 'sessiz sinema oyun 2');
+    await fastForwardTurn();
+    click('[data-action="continue"]');
+    await waitFor(() => $('.screen-results'), 2000, 'sessiz sinema sonuçlar');
+    click('[data-action="menu"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+    click('[data-go="history"]');
+    await waitFor(() => $('.screen-history'), 2000, 'geçmiş sessiz sinema');
+    ok($('.history-item').textContent.includes('Sessiz Sinema'), 'Sessiz Sinema oyunu geçmişe türüyle kaydediliyor');
   } catch (e) {
     ok(false, 'Arayüz testi hatası: ' + e.message);
   } finally {
@@ -827,6 +928,7 @@ async function uiTests() {
 
 (async () => {
   try { unitTests(); } catch (e) { ok(false, 'Birim testi hatası: ' + e.message); }
+  try { charadesUnitTests(); } catch (e) { ok(false, 'Sessiz Sinema birim testi hatası: ' + e.message); }
   try { await shareUnitTests(); } catch (e) { ok(false, 'Paylaşım testi hatası: ' + e.message); }
   await uiTests();
   out.innerHTML = lines.map((l) => `<span class="${l.startsWith('✔') ? 'pass' : 'fail'}">${l}</span>`).join('\n')

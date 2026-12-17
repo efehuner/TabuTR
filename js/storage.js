@@ -19,8 +19,16 @@ import {
   DIFFICULTIES,
   DIFFICULTY_MAP,
   SET_COLORS,
+  CHARADES_PASS_LIMITS,
+  CHARADES_BONUS_OPTIONS,
+  CHARADES_SCENE_POINT_OPTIONS,
+  CHARADES_MODES,
+  CHARADES_DIFFICULTIES,
+  CHARADES_CATEGORIES,
+  DEFAULT_CHARADES_SETTINGS,
 } from './config.js';
 import { getBuiltInWords } from './data/defaultWords.js';
+import { getBuiltInCharadesWords, getBuiltInCharadesTasks, getBuiltInCharadesScenes } from './data/charadesData.js';
 import { clamp, deepClone, uid } from './utils.js';
 
 const PREFIX = 'tabutr.';
@@ -37,6 +45,14 @@ const KEYS = {
   selectedSets: 'wordsets.selected',
   selectedDifficulties: 'difficulties.last',
   gameMode: 'gamemode.last',
+  charadesSettings: 'charades.settings',
+  charadesWords: 'charades.custom.words',
+  charadesTasks: 'charades.custom.tasks',
+  charadesScenes: 'charades.custom.scenes',
+  charadesAllWords: 'charades.words',
+  charadesAllTasks: 'charades.tasks',
+  charadesAllScenes: 'charades.scenes',
+  charadesSeen: 'charades.seen',
 };
 
 let memoryFallback = {};
@@ -327,4 +343,128 @@ export function clearReports(source) {
   if (source) r[source] = [];
   else { r.default = []; r.custom = []; }
   return write(KEYS.reports, r);
+}
+
+/* ═════════════ Sessiz Sinema Ayarları & Özel Kartlar ═════════════ */
+const validCharadesModes = CHARADES_MODES.map((m) => m.id);
+const validCharadesDiffs = CHARADES_DIFFICULTIES.map((d) => d.id);
+const validCharadesCats = CHARADES_CATEGORIES.map((c) => c.id);
+
+export function getCharadesSettings() {
+  const stored = read(KEYS.charadesSettings, {});
+  const s = { ...DEFAULT_CHARADES_SETTINGS, ...stored };
+  if (!TIME_OPTIONS.includes(Number(s.turnTime))) s.turnTime = DEFAULT_CHARADES_SETTINGS.turnTime;
+  s.rounds = clamp(Number(s.rounds) || DEFAULT_CHARADES_SETTINGS.rounds, ROUND_LIMITS.min, ROUND_LIMITS.max);
+  s.passes = clamp(
+    Number.isFinite(Number(s.passes)) ? Number(s.passes) : DEFAULT_CHARADES_SETTINGS.passes,
+    CHARADES_PASS_LIMITS.min,
+    CHARADES_PASS_LIMITS.max,
+  );
+  const modes = Array.isArray(s.modes) ? s.modes.filter((m) => validCharadesModes.includes(m)) : [];
+  s.modes = modes.length ? [...new Set(modes)] : [...DEFAULT_CHARADES_SETTINGS.modes];
+  const diffs = Array.isArray(s.difficulties) ? s.difficulties.filter((d) => validCharadesDiffs.includes(d)) : [];
+  s.difficulties = diffs.length ? [...new Set(diffs)] : [...DEFAULT_CHARADES_SETTINGS.difficulties];
+  const cats = Array.isArray(s.categories) ? s.categories.filter((c) => validCharadesCats.includes(c)) : [];
+  s.categories = cats.length ? [...new Set(cats)] : [...DEFAULT_CHARADES_SETTINGS.categories];
+  const bonus = Number(s.secretTaskBonus);
+  s.secretTaskBonus = CHARADES_BONUS_OPTIONS.includes(bonus) ? bonus : DEFAULT_CHARADES_SETTINGS.secretTaskBonus;
+  const sp = Number(s.scenePoints);
+  s.scenePoints = CHARADES_SCENE_POINT_OPTIONS.includes(sp) ? sp : DEFAULT_CHARADES_SETTINGS.scenePoints;
+  return s;
+}
+
+export function saveCharadesSettings(s) {
+  return write(KEYS.charadesSettings, s);
+}
+
+export function getCustomCharadesWords() {
+  const list = read(KEYS.charadesWords, []);
+  return Array.isArray(list) ? list : [];
+}
+export function saveCustomCharadesWords(list) {
+  return write(KEYS.charadesWords, Array.isArray(list) ? list : []);
+}
+
+export function getCustomCharadesTasks() {
+  const list = read(KEYS.charadesTasks, []);
+  return Array.isArray(list) ? list : [];
+}
+export function saveCustomCharadesTasks(list) {
+  return write(KEYS.charadesTasks, Array.isArray(list) ? list : []);
+}
+
+export function getCustomCharadesScenes() {
+  const list = read(KEYS.charadesScenes, []);
+  return Array.isArray(list) ? list : [];
+}
+export function saveCustomCharadesScenes(list) {
+  return write(KEYS.charadesScenes, Array.isArray(list) ? list : []);
+}
+
+export function getSeenCharades() {
+  const list = read(KEYS.charadesSeen, []);
+  return Array.isArray(list) ? list : [];
+}
+export function saveSeenCharades(ids) {
+  return write(KEYS.charadesSeen, Array.isArray(ids) ? ids : []);
+}
+
+export function getCharadesWords() {
+  if (hasKey(KEYS.charadesAllWords)) {
+    const list = read(KEYS.charadesAllWords, []);
+    return Array.isArray(list) ? list : getBuiltInCharadesWords();
+  }
+  return [...getCustomCharadesWords(), ...getBuiltInCharadesWords()];
+}
+export function saveCharadesWords(list) {
+  return write(KEYS.charadesAllWords, Array.isArray(list) ? list : []);
+}
+export function resetCharadesWords() {
+  try {
+    localStorage.removeItem(PREFIX + KEYS.charadesAllWords);
+    localStorage.removeItem(PREFIX + KEYS.charadesWords);
+  } catch { /* yok say */ }
+  delete memoryFallback[KEYS.charadesAllWords];
+  delete memoryFallback[KEYS.charadesWords];
+  return getBuiltInCharadesWords();
+}
+
+export function getCharadesTasks() {
+  if (hasKey(KEYS.charadesAllTasks)) {
+    const list = read(KEYS.charadesAllTasks, []);
+    return Array.isArray(list) ? list : getBuiltInCharadesTasks();
+  }
+  return [...getCustomCharadesTasks(), ...getBuiltInCharadesTasks()];
+}
+export function saveCharadesTasks(list) {
+  return write(KEYS.charadesAllTasks, Array.isArray(list) ? list : []);
+}
+export function resetCharadesTasks() {
+  try {
+    localStorage.removeItem(PREFIX + KEYS.charadesAllTasks);
+    localStorage.removeItem(PREFIX + KEYS.charadesTasks);
+  } catch { /* yok say */ }
+  delete memoryFallback[KEYS.charadesAllTasks];
+  delete memoryFallback[KEYS.charadesTasks];
+  return getBuiltInCharadesTasks();
+}
+
+export function getCharadesScenes() {
+  if (hasKey(KEYS.charadesAllScenes)) {
+    const list = read(KEYS.charadesAllScenes, []);
+    return Array.isArray(list) ? list : getBuiltInCharadesScenes();
+  }
+  return [...getCustomCharadesScenes(), ...getBuiltInCharadesScenes()];
+}
+export function saveCharadesScenes(list) {
+  return write(KEYS.charadesAllScenes, Array.isArray(list) ? list : []);
+}
+export function resetCharadesScenes() {
+  try {
+    localStorage.removeItem(PREFIX + KEYS.charadesAllScenes);
+    localStorage.removeItem(PREFIX + KEYS.charadesScenes);
+  } catch { /* yok say */ }
+  delete memoryFallback[KEYS.charadesAllScenes];
+  delete memoryFallback[KEYS.charadesScenes];
+  return getBuiltInCharadesScenes();
 }

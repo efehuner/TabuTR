@@ -11,6 +11,9 @@ import {
   deleteCustomSet,
   getReports,
   clearReports,
+  getCharadesWords,
+  getCharadesTasks,
+  getCharadesScenes,
 } from '../storage.js';
 import { getBuiltInWords } from '../data/defaultWords.js';
 import { MIN_WORDS, TABOO_COUNT, DIFFICULTIES, DIFFICULTY_MAP, SET_COLORS, REPORT_REASONS } from '../config.js';
@@ -159,6 +162,9 @@ export function renderWordSets(view) {
   const reports = getReports();
   const totalReports = reports.default.length + reports.custom.length;
   const defOk = def.length >= MIN_WORDS.default;
+  const cwCount = getCharadesWords().length;
+  const ctCount = getCharadesTasks().length;
+  const csCount = getCharadesScenes().length;
 
   view.innerHTML = `
     ${headerHTML('Kelime Setleri')}
@@ -229,6 +235,14 @@ export function renderWordSets(view) {
         `}
       </section>
 
+      <button class="card report-card" type="button" data-open="charadeseditor">
+        <div class="set-card-head">
+          <h3>🎬 Sessiz Sinema Kartları</h3>
+          <span class="badge badge-ok">${cwCount + ctCount + csCount} kart</span>
+        </div>
+        <p class="muted">${cwCount} kelime · ${ctCount} görev · ${csCount} sahne — görüntüle, ekle veya düzenle.</p>
+      </button>
+
       <button class="card report-card" type="button" data-open-reports>
         <div class="set-card-head">
           <h3>🚩 Bildirilen Hatalı Kartlar</h3>
@@ -255,6 +269,7 @@ export function renderWordSets(view) {
   };
 
   view.querySelector('[data-open="default"]').addEventListener('click', () => navigate('wordeditor', { setId: 'default' }));
+  view.querySelector('[data-open="charadeseditor"]').addEventListener('click', () => navigate('charadeseditor', { from: 'wordsets' }));
   view.querySelector('[data-action="new-set"]').addEventListener('click', openCreateSet);
   view.querySelector('[data-action="new-set-empty"]')?.addEventListener('click', openCreateSet);
 
