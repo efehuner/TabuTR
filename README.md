@@ -1,10 +1,10 @@
-# TabuTR – Türkçe Tabu Oyunu
+# TabuTR – Türkçe Tabu ve Sessiz Sinema Oyunu
 
-**TabuTR**, arkadaşlarınızla aynı ortamda oynayabileceğiniz, tamamen Türkçe, mobil uyumlu, çevrimdışı çalışabilen (PWA & Android APK) ve kendi kelime setlerinizi oluşturup paylaşabileceğiniz modern bir Tabu uygulamasıdır.
+**TabuTR**, arkadaşlarınızla aynı ortamda oynayabileceğiniz, tamamen Türkçe, mobil uyumlu, çevrimdışı çalışabilen (PWA & Android APK) **Tabu** ve **Sessiz Sinema** oyun uygulamasıdır.
 
 ## Projenin Amacı
 
-Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duymadan tarayıcı veya Android cihaz üzerinden iki takım halinde Tabu oynayabilmesini, farklı oyun modları ve esnek kurallarla oyunu özelleştirebilmesini, çoklu kelime setleri oluşturup arkadaşlarıyla paylaşabilmesini ve tüm verilerini cihazlarında kalıcı olarak saklayabilmesini sağlamaktır.
+Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duymadan tarayıcı veya Android cihaz üzerinden iki takım halinde **Tabu** ve **Sessiz Sinema** oynayabilmesini, farklı oyun modları ve esnek kurallarla oyunu özelleştirebilmesini, kendi kart/kelime setlerini oluşturup paylaşabilmesini ve tüm verilerini cihazlarında kalıcı olarak saklayabilmesini sağlamaktır.
 
 ## Özellikler
 
@@ -15,10 +15,15 @@ Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duyma
   - Özelleştirilebilir takım adları ve sınırsız oyuncu ekleme/silme.
   - Minimum 4 oyuncu kuralı: Her iki takımda en az 2 oyuncu bulunması zorunludur (2 Mavi + 2 Kırmızı).
   - Takım içinde oyuncular rastgele ve adil seçilir; herkes bir kez anlatmadan aynı oyuncu tekrar seçilmez.
-- **Üç Farklı Oyun Modu:**
+- **Tabu Oyun Modları:**
   - **🎯 Klasik Tabu:** Sırayla anlatma düzeni; oyun bitişini **Tur Sayısı** (`1–20`) veya **Hedef Puan** (`10–100`) olarak belirleyebilme.
-  - **💣 Bomba Modu (Sıcak Patates):** Oyun başında takımların dönüşümlü **oturma ve el değiştirme sırası** belirlenir. Her el seçilen süre aralığından (**30–60**, **60–90**, **90–120**, **30–90**, **60–120** veya **30–120 sn**) gizli bir fitille başlar; süre fitilin rastgele anlarında hızlanıp sarı ve kırmızıya döner. **DOĞRU** bilen telefonu yanındaki rakibe verir, **TABU** süreden **4 saniye yakar**, bomba kimin elinde patlarsa karşı takım **+1 puan** kazanır.
+  - **💣 Bomba Modu (Sıcak Patates):** Oyun başında takımların sabit dönüşümlü **oturma sırası** belirlenir. Her el seçilen süre aralığından (**30–60**, **60–90**, **90–120**, **30–90**, **60–120** veya **30–120 sn**) gizli bir fitille başlar; süre fitilin rastgele anlarında hızlanıp sarı ve kırmızıya döner. **DOĞRU** bilen telefonu sıradaki rakibe verir, **TABU** süreden **4 saniye yakar**, bomba kimin elinde patlarsa karşı takım **+1 puan** kazanır.
   - **🗣️ Az Kelime Modu:** Yasaklı kelime ve `TABU` butonu olmadan yalnızca hedef kelimeyi en az kelimeyle anlatma modu. Her turda anlatılacak kelime sayısı (`1–10`) seçilir, pas hakkı sınırsızdır (**+3 / +4 / +5** kelime cezası seçilebilir) ve oyun sonunda toplam en az kelime kullanan takım kazanır.
+- **🎬 Sessiz Sinema Modu:**
+  - Ana menüdeki **Oyna** ekranından **Tabu** veya **Sessiz Sinema** seçilebilir.
+  - **3 Oynanış Türü (tekli veya karışık):** **🎭 Klasik Sessiz Sinema** (`+1 puan`), **🕵️ Gizli Görevli** (`+1 puan` + gizli görev tamamlanırsa `+1/+2` bonus), **📖 Sahne & Hikâye Anlatma** (`+1/+2/+3` puan).
+  - **Oyun İçi Kontroller:** `KONUŞTU (−1 Puan)` ihlal cezası, `PAS` (en fazla 10 pas hakkı) ve `DOĞRU` butonları.
+  - **690 Kartlık Düzenlenebilir Havuz:** 9 kategoride **450 kelime**, **120 gizli görev** ve **120 sahne/hikâye** kartı; tüm kartlar görüntülenebilir, aranabilir, düzenlenebilir, silinebilir ve yenileri eklenebilir.
 - **Esnek Oyun Kuralları & Altın Kartlar:**
   - **3'lü Pas Sistemi:** `Oyun Boyunca` (`0–30`), `Tur Başına` (`1–7`, her yeni turda sıfırlanır) veya `Sınırsız` pas seçeneği.
   - **Özelleştirilebilir Tabu Cezası:** `Ceza Yok (0)`, `−1 Puan` veya `−2 Puan`.
@@ -36,9 +41,10 @@ Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duyma
   - Web Audio API ile dosya gerektirmeyen **Doğru**, **Altın Doğru**, **Tabu**, **Pas**, **Son 10 Saniye Uyarısı**, **Süre Bitişi / Oyun Sonu** ve **Bomba Tik-Tak / Patlama** sesleri.
   - Son 10 saniye görsel uyarısı, Android titreşim geri bildirimi ve oyun sonu **Konfeti** animasyonu.
   - Aktif anlatım süresince ekranın kapanmasını önleyen **Wake Lock** desteği.
-- **Oyun Geçmişi, Liderlik Tablosu & Hatalı Kart Bildirimi:**
-  - Tamamlanan oyunların ayrıntılı tur dökümleri, **Günün Yıldızı** ve **📊 Liderlik Tablosu** (En Çok Doğru Bilenler, En Çok Tabu Yapanlar, En Yüksek Takım Skorları).
+- **Oyun Geçmişi, Liderlik Tablosu & Geri Bildirim:**
+  - Tamamlanan Tabu ve Sessiz Sinema oyunlarının ayrıntılı tur dökümleri, **Günün Yıldızı** ve **📊 Liderlik Tablosu** (En Çok Doğru Bilenler, En Çok Tabu Yapanlar, En Yüksek Takım Skorları).
   - Oyun sırasında süreyi/puanı etkilemeden hatalı kart bildirimi.
+  - Ana menüden erişilen **💬 Geri Bildirim** ekranı ile istek, hata, teşekkür ve kelime bildirimlerinin doğrudan geliştiriciye iletilmesi.
 - **PWA & Android APK Desteği:**
   - `manifest.webmanifest` ve Service Worker (`sw.js`) ile çevrimdışı oynanabilirlik.
   - Capacitor 6 + GitHub Actions ile otomatik imzalı `TabuTR.apk` derlemesi ve GitHub Releases yayını.
@@ -68,7 +74,8 @@ TabuTR/
 │   ├── bulkParser.js           # Toplu kelime ve JSON içe aktarma ayrıştırıcısı
 │   ├── confetti.js             # Oyun sonu konfeti animasyonu
 │   ├── config.js               # Sabitler, zorluk ağırlıkları ve varsayılan ayarlar
-│   ├── game.js                 # Oyun motorları (TabuGame, BombGame ve MinWordsGame)
+│   ├── game.js                 # Tabu oyun motorları (TabuGame, BombGame ve MinWordsGame)
+│   ├── charadesGame.js         # Sessiz Sinema oyun motoru (CharadesGame)
 │   ├── pwa.js                  # Service Worker kaydı ve yükleme istemi
 │   ├── router.js               # Ekran yönlendiricisi
 │   ├── share.js                # Sunucusuz set paylaşım kodlayıcı, çözücü ve pano yardımcıları
@@ -83,17 +90,23 @@ TabuTR/
 │   │   ├── wordsEasy.js        # 1.500 Kolay kart
 │   │   ├── wordsMedium.js      # 1.500 Orta kart
 │   │   ├── wordsHard.js        # 1.000 Zor kart
-│   │   └── wordsVeryHard.js    # 1.000 Çok Zor kart
+│   │   ├── wordsVeryHard.js    # 1.000 Çok Zor kart
+│   │   └── charadesData.js     # Sessiz Sinema varsayılan havuzu (450 kelime, 120 görev, 120 sahne)
 │   └── screens/
 │       ├── menu.js             # Ana menü ve çıkış ekranı
-│       ├── setup.js            # Takım, oyun modu, çoklu set ve zorluk kurulumu
+│       ├── gameselect.js       # Tabu / Sessiz Sinema oyun seçimi ekranı
+│       ├── setup.js            # Tabu takım, oyun modu, çoklu set ve zorluk kurulumu
 │       ├── play.js             # Klasik Tabu, Bomba, Az Kelime ve sonuç ekranları
+│       ├── charadesSetup.js    # Sessiz Sinema kurulum ve ayar ekranı
+│       ├── charadesPlay.js     # Sessiz Sinema sıra ve oyun ekranları
+│       ├── charadesEditor.js   # Sessiz Sinema kart görüntüleme/düzenleme ekranı
 │       ├── wordsets.js         # Çoklu set yönetimi, toplu ekleme, paylaşım ve bildirimler
 │       ├── settings.js         # Oyun kuralları, pas sistemi, tema ve ses ayarları
-│       └── history.js          # Oyun geçmişi ve liderlik tablosu
+│       ├── history.js          # Oyun geçmişi ve liderlik tablosu
+│       └── feedback.js         # Uygulama içi geri bildirim ekranı
 ├── tests/
 │   ├── index.html              # Tarayıcı içi test sayfası
-│   └── tests.js                # 143 birim ve uçtan uca arayüz testi
+│   └── tests.js                # 171 birim ve uçtan uca arayüz testi
 ├── tools/
 │   ├── build_words.py          # Kelime derleme ve doğrulama betiği
 │   ├── curate_words.py         # Kelime kürasyon betiği
@@ -120,7 +133,7 @@ python -m http.server 8000
 Ardından tarayıcınızda şu adresleri açabilirsiniz:
 
 - Uygulama: `http://localhost:8000`
-- Otomatik testler (138 test): `http://localhost:8000/tests/`
+- Otomatik testler (171 test): `http://localhost:8000/tests/`
 
 ### Node.js veya VS Code ile
 

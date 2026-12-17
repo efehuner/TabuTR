@@ -80,6 +80,6 @@ jobs:
         with:
           tag_name: latest
           name: TabuTR Android APK
-          body: "TabuTR Android kurulum dosyası (`TabuTR.apk`)."
+          body: "TabuTR Android kurulum dosyası (`TabuTR.apk`).\n\nSon derleme commit'i: `${{ github.sha }}`"
           files: TabuTR.apk
           make_latest: true
