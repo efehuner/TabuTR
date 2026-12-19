@@ -10,6 +10,9 @@ import {
   CHARADES_PASS_LIMITS,
   CHARADES_BONUS_OPTIONS,
   CHARADES_SCENE_POINT_OPTIONS,
+  TURN_PASS_LIMITS,
+  PASS_MODES,
+  TABOO_PENALTIES,
 } from './config.js';
 
 export class CharadesGame {
@@ -33,13 +36,30 @@ export class CharadesGame {
     this.mode = 'charades';
     this.rng = rng;
     this.settings = { ...settings };
+    this.winMode = settings?.winMode === 'targetScore' ? 'targetScore' : 'rounds';
     this.rounds = Math.max(1, Number(settings?.rounds) || 5);
+    this.targetScore = Math.max(1, Number(settings?.targetScore) || 30);
     this.totalTurns = this.rounds * 2;
+
+    if (PASS_MODES.includes(settings?.passMode)) {
+      this.passMode = settings.passMode;
+    } else {
+      this.passMode = settings?.unlimitedPasses ? 'unlimited' : 'game';
+    }
+    this.unlimitedPasses = this.passMode === 'unlimited';
     this.passesPerTeam = clamp(
       Number.isFinite(Number(settings?.passes)) ? Number(settings.passes) : 3,
       CHARADES_PASS_LIMITS.min,
       CHARADES_PASS_LIMITS.max,
     );
+    this.turnPasses = clamp(
+      Number(settings?.turnPasses) || 3,
+      TURN_PASS_LIMITS.min,
+      TURN_PASS_LIMITS.max,
+    );
+    const fp = Number(settings?.foulPenalty);
+    this.foulPenalty = TABOO_PENALTIES.includes(fp) ? fp : 1;
+
     const bonus = Number(settings?.secretTaskBonus);
     this.secretTaskBonus = CHARADES_BONUS_OPTIONS.includes(bonus) ? bonus : 1;
     const sp = Number(settings?.scenePoints);
@@ -54,7 +74,7 @@ export class CharadesGame {
       name: teams[key].name,
       players: teams[key].players.slice(),
       score: 0,
-      passesLeft: this.passesPerTeam,
+      passesLeft: this.unlimitedPasses ? Infinity : this.passesPerTeam,
       queue: [],
       lastPlayer: null,
       playerTurns: Object.fromEntries(teams[key].players.map((p) => [p, 0])),
@@ -190,7 +210,8 @@ export class CharadesGame {
   }
 
   get currentRound() {
-    return Math.min(this.rounds, Math.floor(this.turnIndex / 2) + 1);
+    const r = Math.floor(this.turnIndex / 2) + 1;
+    return this.winMode === 'targetScore' ? r : Math.min(this.rounds, r);
   }
 
   get completedRounds() {
@@ -198,6 +219,7 @@ export class CharadesGame {
   }
 
   get remainingRounds() {
+    if (this.winMode === 'targetScore') return null;
     return Math.max(0, this.rounds - this.completedRounds);
   }
 
@@ -205,8 +227,15 @@ export class CharadesGame {
     return this.phase === PHASE.GAME_OVER;
   }
 
+  #isGameComplete() {
+    if (this.winMode === 'rounds') return this.turnIndex >= this.totalTurns;
+    if (this.turnIndex === 0 || this.turnIndex % 2 !== 0) return false;
+    const [blue, red] = this.teams;
+    return Math.max(blue.score, red.score) >= this.targetScore && blue.score !== red.score;
+  }
+
   prepareTurn() {
-    if (this.turnIndex >= this.totalTurns) {
+    if (this.#isGameComplete()) {
       this.phase = PHASE.GAME_OVER;
       return null;
     }
@@ -226,7 +255,7 @@ export class CharadesGame {
       pass: 0,
       bonus: 0,
       points: 0,
-      passesLeft: team.passesLeft,
+      passesLeft: this.passMode === 'turn' ? this.turnPasses : team.passesLeft,
       cards: [],
     };
     this.phase = PHASE.READY;
@@ -269,15 +298,23 @@ export class CharadesGame {
   }
 
   canPass() {
-    return this.phase === PHASE.PLAYING && this.activeTeam.passesLeft > 0;
+    if (this.phase !== PHASE.PLAYING) return false;
+    if (this.passMode === 'unlimited') return true;
+    if (this.passMode === 'turn') return (this.current?.passesLeft || 0) > 0;
+    return this.activeTeam.passesLeft > 0;
   }
 
   pass() {
     if (this.phase !== PHASE.PLAYING || !this.current || !this.currentCard) return null;
     const team = this.activeTeam;
-    if (team.passesLeft <= 0) return null;
-    team.passesLeft--;
-    this.current.passesLeft = team.passesLeft;
+    if (this.passMode === 'turn') {
+      if (this.current.passesLeft <= 0) return null;
+      this.current.passesLeft--;
+    } else if (this.passMode === 'game') {
+      if (team.passesLeft <= 0) return null;
+      team.passesLeft--;
+      this.current.passesLeft = team.passesLeft;
+    }
     this.current.pass++;
     this.current.cards.push({
       label: this.currentCard.type === 'scene' ? this.currentCard.answer : this.currentCard.word,
@@ -292,14 +329,14 @@ export class CharadesGame {
   foul() {
     if (this.phase !== PHASE.PLAYING || !this.current || !this.currentCard) return null;
     const team = this.activeTeam;
-    team.score -= 1;
+    team.score -= this.foulPenalty;
     this.current.taboo++;
-    this.current.points -= 1;
+    this.current.points -= this.foulPenalty;
     this.current.cards.push({
       label: this.currentCard.type === 'scene' ? this.currentCard.answer : this.currentCard.word,
       type: this.currentCard.type,
       result: 'foul',
-      points: -1,
+      points: -this.foulPenalty,
       bonus: 0,
     });
     return this.#drawCard();
@@ -309,7 +346,7 @@ export class CharadesGame {
     if (this.phase !== PHASE.PLAYING) return this.phase;
     this.log.push({ ...this.current, teamName: this.activeTeam.name });
     this.turnIndex++;
-    this.phase = this.turnIndex >= this.totalTurns ? PHASE.GAME_OVER : PHASE.TURN_OVER;
+    this.phase = this.#isGameComplete() ? PHASE.GAME_OVER : PHASE.TURN_OVER;
     this.currentCard = null;
     return this.phase;
   }
@@ -326,6 +363,8 @@ export class CharadesGame {
       winnerName: winner === 'draw' ? null : this.teams[winner === 'blue' ? 0 : 1].name,
       roundsPlayed: this.completedRounds,
       roundsPlanned: this.rounds,
+      winMode: this.winMode,
+      targetScore: this.targetScore,
       mode: 'charades',
       scoreUnit: 'puan',
     };

@@ -353,13 +353,22 @@ const validCharadesCats = CHARADES_CATEGORIES.map((c) => c.id);
 export function getCharadesSettings() {
   const stored = read(KEYS.charadesSettings, {});
   const s = { ...DEFAULT_CHARADES_SETTINGS, ...stored };
+  s.winMode = s.winMode === 'targetScore' ? 'targetScore' : 'rounds';
   if (!TIME_OPTIONS.includes(Number(s.turnTime))) s.turnTime = DEFAULT_CHARADES_SETTINGS.turnTime;
   s.rounds = clamp(Number(s.rounds) || DEFAULT_CHARADES_SETTINGS.rounds, ROUND_LIMITS.min, ROUND_LIMITS.max);
+  s.targetScore = clamp(Number(s.targetScore) || DEFAULT_CHARADES_SETTINGS.targetScore, TARGET_SCORE_LIMITS.min, TARGET_SCORE_LIMITS.max);
+  if (!PASS_MODES.includes(stored.passMode)) {
+    s.passMode = stored.unlimitedPasses ? 'unlimited' : DEFAULT_CHARADES_SETTINGS.passMode;
+  }
   s.passes = clamp(
     Number.isFinite(Number(s.passes)) ? Number(s.passes) : DEFAULT_CHARADES_SETTINGS.passes,
     CHARADES_PASS_LIMITS.min,
     CHARADES_PASS_LIMITS.max,
   );
+  s.turnPasses = clamp(Number(s.turnPasses) || DEFAULT_CHARADES_SETTINGS.turnPasses, TURN_PASS_LIMITS.min, TURN_PASS_LIMITS.max);
+  s.unlimitedPasses = s.passMode === 'unlimited';
+  const fp = Number(s.foulPenalty);
+  s.foulPenalty = TABOO_PENALTIES.includes(fp) ? fp : DEFAULT_CHARADES_SETTINGS.foulPenalty;
   const modes = Array.isArray(s.modes) ? s.modes.filter((m) => validCharadesModes.includes(m)) : [];
   s.modes = modes.length ? [...new Set(modes)] : [...DEFAULT_CHARADES_SETTINGS.modes];
   const diffs = Array.isArray(s.difficulties) ? s.difficulties.filter((d) => validCharadesDiffs.includes(d)) : [];

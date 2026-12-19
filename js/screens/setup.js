@@ -20,6 +20,12 @@ import {
   MIN_WORDS,
   MIN_PLAYERS_PER_TEAM,
   DEFAULT_TEAMS,
+  TIME_OPTIONS,
+  ROUND_LIMITS,
+  TARGET_SCORE_LIMITS,
+  PASS_LIMITS,
+  TURN_PASS_LIMITS,
+  TABOO_PENALTIES,
   DIFFICULTIES,
   DIFFICULTY_WEIGHTS,
   BOMB_TIME_RANGES,
@@ -60,6 +66,16 @@ export function renderSetup(view) {
         <button class="btn btn-team" type="submit">＋ Ekle</button>
       </form>
     </section>`;
+
+  const stepper = (key, label, stepSize = 1) => `
+    <div class="setting" data-ts-row="${key}">
+      <div class="setting-text"><label>${label}</label></div>
+      <div class="stepper" data-ts-stepper="${key}">
+        <button class="btn btn-step" type="button" data-ts-step="-${stepSize}" aria-label="${label} azalt">−</button>
+        <output data-ts-out="${key}">${settings[key]}</output>
+        <button class="btn btn-step" type="button" data-ts-step="${stepSize}" aria-label="${label} artır">+</button>
+      </div>
+    </div>`;
 
   view.innerHTML = `
     ${headerHTML('Oyun Kurulumu', { backLabel: 'Ana Menü' })}
@@ -151,13 +167,59 @@ export function renderSetup(view) {
         <p class="hint" data-set-hint></p>
       </section>
 
-      <section class="card summary">
-        <div><span class="muted">Tur Süresi</span><b>${settings.turnTime} sn</b></div>
-        <div><span class="muted">${settings.winMode === 'targetScore' ? 'Hedef Puan' : 'Tur Sayısı'}</span><b>${settings.winMode === 'targetScore' ? `${settings.targetScore} puan` : settings.rounds}</b></div>
-        <div><span class="muted">Pas Hakkı</span><b>${settings.passMode === 'unlimited' ? 'Sınırsız' : (settings.passMode === 'turn' ? `${settings.turnPasses} / tur` : `${settings.passes} / takım`)}</b></div>
-        <div><span class="muted">Tabu Cezası</span><b>${settings.tabooPenalty === 0 ? 'Yok' : `−${settings.tabooPenalty} puan`}</b></div>
-        ${settings.goldenCards ? '<span class="badge diff-badge-gold">⭐ Altın Kart Açık</span>' : ''}
-        <button class="btn btn-ghost btn-sm" type="button" data-action="settings">Ayarları değiştir</button>
+      <section class="card">
+        <div class="section-head-row">
+          <h3 class="section-title">Oyun Ayarları</h3>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="settings">⚙️ Ses &amp; Tema</button>
+        </div>
+
+        <div class="setting setting-col" data-ts-row="winMode">
+          <div class="setting-text"><label>Oyun Bitiş Modu</label></div>
+          <div class="segmented" role="radiogroup" aria-label="Oyun bitiş modu">
+            <button type="button" role="radio" class="seg" data-ts-winmode="rounds">Tur Sayısı</button>
+            <button type="button" role="radio" class="seg" data-ts-winmode="targetScore">Hedef Puan</button>
+          </div>
+        </div>
+
+        ${stepper('rounds', `Tur Sayısı (${ROUND_LIMITS.min}–${ROUND_LIMITS.max})`, 1)}
+        ${stepper('targetScore', `Hedef Puan (${TARGET_SCORE_LIMITS.min}–${TARGET_SCORE_LIMITS.max})`, 5)}
+
+        <div class="setting setting-col" data-ts-row="turnTime">
+          <div class="setting-text"><label>Tur Süresi</label></div>
+          <div class="segmented" role="radiogroup" aria-label="Tur süresi">
+            ${TIME_OPTIONS.map((t) => `<button type="button" role="radio" class="seg" data-ts-time="${t}">${t} sn</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="setting setting-col" data-ts-row="passMode">
+          <div class="setting-text"><label>Pas Sistemi</label></div>
+          <div class="segmented" role="radiogroup" aria-label="Pas sistemi">
+            <button type="button" role="radio" class="seg" data-ts-passmode="game">Oyun Boyunca</button>
+            <button type="button" role="radio" class="seg" data-ts-passmode="turn">Tur Başına</button>
+            <button type="button" role="radio" class="seg" data-ts-passmode="unlimited">Sınırsız</button>
+          </div>
+        </div>
+
+        ${stepper('passes', `Toplam Pas Hakkı (${PASS_LIMITS.min}–${PASS_LIMITS.max})`, 1)}
+        ${stepper('turnPasses', `Tur Başına Pas Hakkı (${TURN_PASS_LIMITS.min}–${TURN_PASS_LIMITS.max})`, 1)}
+
+        <div class="setting setting-col" data-ts-row="tabooPenalty">
+          <div class="setting-text"><label>Tabu Cezası</label></div>
+          <div class="segmented" role="radiogroup" aria-label="Tabu cezası">
+            ${TABOO_PENALTIES.map((p) => `<button type="button" role="radio" class="seg" data-ts-penalty="${p}">${p === 0 ? 'Ceza Yok (0)' : `−${p} Puan`}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="setting" data-ts-row="goldenCards">
+          <div class="setting-text">
+            <label for="setup-golden">⭐ Altın Kartlar (+2 Puan)</label>
+            <small>Rastgele çıkan altın kartlar +2 puan kazandırır.</small>
+          </div>
+          <label class="switch">
+            <input id="setup-golden" type="checkbox" data-ts-golden ${settings.goldenCards ? 'checked' : ''} />
+            <span class="slider"></span>
+          </label>
+        </div>
       </section>
 
       <div class="bottom-actions sticky-actions">
@@ -255,6 +317,55 @@ export function renderSetup(view) {
       } else {
         modeHint.textContent = '';
       }
+    }
+
+    const tsLimits = {
+      rounds: ROUND_LIMITS,
+      targetScore: TARGET_SCORE_LIMITS,
+      passes: PASS_LIMITS,
+      turnPasses: TURN_PASS_LIMITS,
+    };
+    const isClassic = gameMode === 'classic';
+    const isMinWords = gameMode === 'minwords';
+
+    view.querySelector('[data-ts-row="winMode"]').classList.toggle('hidden', isMinWords);
+    view.querySelector('[data-ts-row="rounds"]').classList.toggle('hidden', !isMinWords && settings.winMode !== 'rounds');
+    view.querySelector('[data-ts-row="targetScore"]').classList.toggle('hidden', isMinWords || settings.winMode !== 'targetScore');
+    view.querySelector('[data-ts-row="turnTime"]').classList.toggle('hidden', !isClassic);
+    view.querySelector('[data-ts-row="passMode"]').classList.toggle('hidden', isMinWords);
+    view.querySelector('[data-ts-row="passes"]').classList.toggle('hidden', isMinWords || settings.passMode !== 'game');
+    view.querySelector('[data-ts-row="turnPasses"]').classList.toggle('hidden', isMinWords || settings.passMode !== 'turn');
+    view.querySelector('[data-ts-row="tabooPenalty"]').classList.toggle('hidden', !isClassic);
+    view.querySelector('[data-ts-row="goldenCards"]').classList.toggle('hidden', !isClassic);
+
+    view.querySelectorAll('[data-ts-winmode]').forEach((b) => {
+      const on = b.dataset.tsWinmode === settings.winMode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    view.querySelectorAll('[data-ts-time]').forEach((b) => {
+      const on = Number(b.dataset.tsTime) === settings.turnTime;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    view.querySelectorAll('[data-ts-passmode]').forEach((b) => {
+      const on = b.dataset.tsPassmode === settings.passMode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    view.querySelectorAll('[data-ts-penalty]').forEach((b) => {
+      const on = Number(b.dataset.tsPenalty) === settings.tabooPenalty;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    const goldenEl = view.querySelector('[data-ts-golden]');
+    if (goldenEl) goldenEl.checked = Boolean(settings.goldenCards);
+
+    for (const k of ['rounds', 'targetScore', 'passes', 'turnPasses']) {
+      view.querySelector(`[data-ts-out="${k}"]`).textContent = settings[k];
+      const st = view.querySelector(`[data-ts-stepper="${k}"]`);
+      st.querySelector('[data-ts-step^="-"]').disabled = settings[k] <= tsLimits[k].min;
+      st.querySelector('[data-ts-step]:not([data-ts-step^="-"])').disabled = settings[k] >= tsLimits[k].max;
     }
 
     const hint = view.querySelector('[data-set-hint]');
@@ -389,6 +500,45 @@ export function renderSetup(view) {
       renderPoolUI();
     }),
   );
+
+  const tsLimitsMap = {
+    rounds: ROUND_LIMITS,
+    targetScore: TARGET_SCORE_LIMITS,
+    passes: PASS_LIMITS,
+    turnPasses: TURN_PASS_LIMITS,
+  };
+  view.querySelectorAll('[data-ts-winmode]').forEach((b) =>
+    b.addEventListener('click', () => { settings.winMode = b.dataset.tsWinmode; saveSettings(settings); renderPoolUI(); }),
+  );
+  view.querySelectorAll('[data-ts-time]').forEach((b) =>
+    b.addEventListener('click', () => { settings.turnTime = Number(b.dataset.tsTime); saveSettings(settings); renderPoolUI(); }),
+  );
+  view.querySelectorAll('[data-ts-passmode]').forEach((b) =>
+    b.addEventListener('click', () => {
+      settings.passMode = b.dataset.tsPassmode;
+      settings.unlimitedPasses = settings.passMode === 'unlimited';
+      saveSettings(settings);
+      renderPoolUI();
+    }),
+  );
+  view.querySelectorAll('[data-ts-penalty]').forEach((b) =>
+    b.addEventListener('click', () => { settings.tabooPenalty = Number(b.dataset.tsPenalty); saveSettings(settings); renderPoolUI(); }),
+  );
+  view.querySelector('[data-ts-golden]').addEventListener('change', (e) => {
+    settings.goldenCards = e.target.checked;
+    saveSettings(settings);
+    renderPoolUI();
+  });
+  view.querySelectorAll('[data-ts-stepper]').forEach((st) => {
+    const k = st.dataset.tsStepper;
+    st.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ts-step]');
+      if (!btn) return;
+      settings[k] = clamp(settings[k] + Number(btn.dataset.tsStep), tsLimitsMap[k].min, tsLimitsMap[k].max);
+      saveSettings(settings);
+      renderPoolUI();
+    });
+  });
 
   view.querySelector('[data-action="manage-sets"]').addEventListener('click', () => navigate('wordsets'));
   view.querySelector('[data-action="settings"]').addEventListener('click', () => navigate('settings'));

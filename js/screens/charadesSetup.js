@@ -16,7 +16,10 @@ import {
   DEFAULT_TEAMS,
   TIME_OPTIONS,
   ROUND_LIMITS,
+  TARGET_SCORE_LIMITS,
   CHARADES_PASS_LIMITS,
+  TURN_PASS_LIMITS,
+  TABOO_PENALTIES,
   CHARADES_MODES,
   CHARADES_DIFFICULTIES,
   CHARADES_CATEGORIES,
@@ -46,13 +49,13 @@ export function renderCharadesSetup(view) {
       <p class="empty-players muted small" data-empty="${key}">Henüz oyuncu eklenmedi (en az ${CHARADES_MIN_PLAYERS_PER_TEAM} kişi).</p>
     </section>`;
 
-  const stepper = (key, label, min, max) => `
-    <div class="setting">
+  const stepper = (key, label, min, max, stepSize = 1) => `
+    <div class="setting" data-cs-row="${key}">
       <div class="setting-text"><label>${label}</label></div>
       <div class="stepper" data-cs-stepper="${key}">
-        <button class="btn btn-step" type="button" data-cs-step="-1" aria-label="${label} azalt">−</button>
+        <button class="btn btn-step" type="button" data-cs-step="-${stepSize}" aria-label="${label} azalt">−</button>
         <output data-cs-out="${key}">${cs[key]}</output>
-        <button class="btn btn-step" type="button" data-cs-step="1" aria-label="${label} artır">+</button>
+        <button class="btn btn-step" type="button" data-cs-step="${stepSize}" aria-label="${label} artır">+</button>
       </div>
     </div>`;
 
@@ -111,14 +114,41 @@ export function renderCharadesSetup(view) {
         <h3 class="section-title">Oyun Ayarları</h3>
 
         <div class="setting setting-col">
+          <div class="setting-text"><label>Oyun Bitiş Modu</label></div>
+          <div class="segmented" role="radiogroup" aria-label="Oyun bitiş modu">
+            <button type="button" role="radio" class="seg" data-cs-winmode="rounds">Tur Sayısı</button>
+            <button type="button" role="radio" class="seg" data-cs-winmode="targetScore">Hedef Puan</button>
+          </div>
+        </div>
+
+        ${stepper('rounds', `Tur Sayısı (${ROUND_LIMITS.min}–${ROUND_LIMITS.max})`, ROUND_LIMITS.min, ROUND_LIMITS.max, 1)}
+        ${stepper('targetScore', `Hedef Puan (${TARGET_SCORE_LIMITS.min}–${TARGET_SCORE_LIMITS.max})`, TARGET_SCORE_LIMITS.min, TARGET_SCORE_LIMITS.max, 5)}
+
+        <div class="setting setting-col">
           <div class="setting-text"><label>Tur Süresi</label></div>
           <div class="segmented" role="radiogroup" aria-label="Tur süresi">
             ${TIME_OPTIONS.map((t) => `<button type="button" role="radio" class="seg" data-cs-time="${t}">${t} sn</button>`).join('')}
           </div>
         </div>
 
-        ${stepper('rounds', `Tur Sayısı (${ROUND_LIMITS.min}–${ROUND_LIMITS.max})`, ROUND_LIMITS.min, ROUND_LIMITS.max)}
-        ${stepper('passes', `Pas Hakkı (${CHARADES_PASS_LIMITS.min}–${CHARADES_PASS_LIMITS.max}, takım başına)`, CHARADES_PASS_LIMITS.min, CHARADES_PASS_LIMITS.max)}
+        <div class="setting setting-col">
+          <div class="setting-text"><label>Pas Sistemi</label></div>
+          <div class="segmented" role="radiogroup" aria-label="Pas sistemi">
+            <button type="button" role="radio" class="seg" data-cs-passmode="game">Oyun Boyunca</button>
+            <button type="button" role="radio" class="seg" data-cs-passmode="turn">Tur Başına</button>
+            <button type="button" role="radio" class="seg" data-cs-passmode="unlimited">Sınırsız</button>
+          </div>
+        </div>
+
+        ${stepper('passes', `Toplam Pas Hakkı (${CHARADES_PASS_LIMITS.min}–${CHARADES_PASS_LIMITS.max})`, CHARADES_PASS_LIMITS.min, CHARADES_PASS_LIMITS.max, 1)}
+        ${stepper('turnPasses', `Tur Başına Pas Hakkı (${TURN_PASS_LIMITS.min}–${TURN_PASS_LIMITS.max})`, TURN_PASS_LIMITS.min, TURN_PASS_LIMITS.max, 1)}
+
+        <div class="setting setting-col">
+          <div class="setting-text"><label>🗣️ Konuştu Cezası</label></div>
+          <div class="segmented" role="radiogroup" aria-label="Konuştu cezası">
+            ${TABOO_PENALTIES.map((p) => `<button type="button" role="radio" class="seg" data-cs-foul="${p}">${p === 0 ? 'Ceza Yok (0)' : `−${p} Puan`}</button>`).join('')}
+          </div>
+        </div>
 
         <div class="setting setting-col" data-cs-row="bonus">
           <div class="setting-text">
@@ -173,10 +203,33 @@ export function renderCharadesSetup(view) {
 
   const limits = {
     rounds: ROUND_LIMITS,
+    targetScore: TARGET_SCORE_LIMITS,
     passes: CHARADES_PASS_LIMITS,
+    turnPasses: TURN_PASS_LIMITS,
   };
 
   const refreshUI = () => {
+    view.querySelectorAll('[data-cs-winmode]').forEach((b) => {
+      const on = b.dataset.csWinmode === cs.winMode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    view.querySelector('[data-cs-row="rounds"]').classList.toggle('hidden', cs.winMode !== 'rounds');
+    view.querySelector('[data-cs-row="targetScore"]').classList.toggle('hidden', cs.winMode !== 'targetScore');
+
+    view.querySelectorAll('[data-cs-passmode]').forEach((b) => {
+      const on = b.dataset.csPassmode === cs.passMode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    view.querySelector('[data-cs-row="passes"]').classList.toggle('hidden', cs.passMode !== 'game');
+    view.querySelector('[data-cs-row="turnPasses"]').classList.toggle('hidden', cs.passMode !== 'turn');
+
+    view.querySelectorAll('[data-cs-foul]').forEach((b) => {
+      const on = Number(b.dataset.csFoul) === cs.foulPenalty;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
     view.querySelectorAll('[data-cs-mode]').forEach((b) => {
       const on = cs.modes.includes(b.dataset.csMode);
       b.classList.toggle('active', on);
@@ -192,7 +245,21 @@ export function renderCharadesSetup(view) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', String(on));
     });
-    view.querySelectorAll('[data-cs-time]').forEach((b) => {
+    view.querySelectorAll('[data-cs-winmode]').forEach((b) =>
+    b.addEventListener('click', () => { cs.winMode = b.dataset.csWinmode; persistSettings(); refreshUI(); }),
+  );
+  view.querySelectorAll('[data-cs-passmode]').forEach((b) =>
+    b.addEventListener('click', () => {
+      cs.passMode = b.dataset.csPassmode;
+      cs.unlimitedPasses = cs.passMode === 'unlimited';
+      persistSettings();
+      refreshUI();
+    }),
+  );
+  view.querySelectorAll('[data-cs-foul]').forEach((b) =>
+    b.addEventListener('click', () => { cs.foulPenalty = Number(b.dataset.csFoul); persistSettings(); refreshUI(); }),
+  );
+  view.querySelectorAll('[data-cs-time]').forEach((b) => {
       const on = Number(b.dataset.csTime) === cs.turnTime;
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', String(on));
@@ -207,11 +274,11 @@ export function renderCharadesSetup(view) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', String(on));
     });
-    for (const k of ['rounds', 'passes']) {
+    for (const k of ['rounds', 'targetScore', 'passes', 'turnPasses']) {
       view.querySelector(`[data-cs-out="${k}"]`).textContent = cs[k];
       const st = view.querySelector(`[data-cs-stepper="${k}"]`);
-      st.querySelector('[data-cs-step="-1"]').disabled = cs[k] <= limits[k].min;
-      st.querySelector('[data-cs-step="1"]').disabled = cs[k] >= limits[k].max;
+      st.querySelector('[data-cs-step^="-"]').disabled = cs[k] <= limits[k].min;
+      st.querySelector('[data-cs-step]:not([data-cs-step^="-"])').disabled = cs[k] >= limits[k].max;
     }
 
     view.querySelector('[data-cs-row="bonus"]').classList.toggle('hidden', !cs.modes.includes('secret_task'));
@@ -356,6 +423,20 @@ export function renderCharadesSetup(view) {
     }),
   );
 
+  view.querySelectorAll('[data-cs-winmode]').forEach((b) =>
+    b.addEventListener('click', () => { cs.winMode = b.dataset.csWinmode; persistSettings(); refreshUI(); }),
+  );
+  view.querySelectorAll('[data-cs-passmode]').forEach((b) =>
+    b.addEventListener('click', () => {
+      cs.passMode = b.dataset.csPassmode;
+      cs.unlimitedPasses = cs.passMode === 'unlimited';
+      persistSettings();
+      refreshUI();
+    }),
+  );
+  view.querySelectorAll('[data-cs-foul]').forEach((b) =>
+    b.addEventListener('click', () => { cs.foulPenalty = Number(b.dataset.csFoul); persistSettings(); refreshUI(); }),
+  );
   view.querySelectorAll('[data-cs-time]').forEach((b) =>
     b.addEventListener('click', () => { cs.turnTime = Number(b.dataset.csTime); persistSettings(); refreshUI(); }),
   );

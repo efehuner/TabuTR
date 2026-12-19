@@ -145,9 +145,15 @@ export const CHARADES_CATEGORIES = [
 export const CHARADES_CATEGORY_MAP = Object.fromEntries(CHARADES_CATEGORIES.map((c) => [c.id, c]));
 
 export const DEFAULT_CHARADES_SETTINGS = {
+  winMode: 'rounds',       // 'rounds' | 'targetScore'
   turnTime: 60,
   rounds: 5,
-  passes: 3,
+  targetScore: 30,
+  passMode: 'game',        // 'game' | 'turn' | 'unlimited'
+  passes: 3,               // Oyun boyunca pas hakkı (0–10)
+  turnPasses: 3,           // Tur başına pas hakkı (1–7)
+  unlimitedPasses: false,
+  foulPenalty: 1,          // Konuştu cezası: 0 | 1 | 2
   modes: ['classic'],
   difficulties: ['easy', 'medium', 'hard'],
   categories: CHARADES_CATEGORIES.map((c) => c.id),

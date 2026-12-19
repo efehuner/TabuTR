@@ -416,6 +416,36 @@ function charadesUnitTests() {
   sg.endTurn();
   sg.prepareTurn(); sg.startTurn(); sg.endTurn();
   ok(sg.phase === PHASE.GAME_OVER && sg.getResult().mode === 'charades', 'Sessiz Sinema belirlenen tur sonunda biter');
+
+  // Tur başına pas + hedef puan + Konuştu cezası (2)
+  const tg = new CharadesGame({
+    teams: { blue: { name: 'Mavi', players: ['A'] }, red: { name: 'Kırmızı', players: ['B'] } },
+    settings: { winMode: 'targetScore', targetScore: 3, passMode: 'turn', turnPasses: 1, foulPenalty: 2, modes: ['classic'] },
+    words: cWords.slice(0, 15),
+  });
+  tg.prepareTurn(); tg.startTurn();
+  tg.pass();
+  ok(!tg.canPass() && tg.current.passesLeft === 0, 'Sessiz Sinema tur başına pas hakkı bitince pas devre dışı kalır');
+  tg.correct(); tg.correct(); tg.correct(); tg.correct(); // Mavi: 4
+  tg.foul(); // Mavi: 4 - 2 = 2
+  ok(tg.teams[0].score === 2, 'Sessiz Sinema özel Konuştu cezası (-2) doğru düşülür');
+  tg.correct(); // Mavi: 3 (hedefe ulaştı ama Kırmızı turunu oynamadı)
+  tg.endTurn();
+  ok(tg.phase === PHASE.TURN_OVER, 'Hedef puan modunda eşit tur tamamlanmadan oyun bitmez');
+  tg.prepareTurn(); tg.startTurn();
+  ok(tg.current.passesLeft === 1 && tg.canPass(), 'Tur başına pas hakkı yeni turda sıfırlanır');
+  tg.endTurn();
+  ok(tg.phase === PHASE.GAME_OVER && tg.getResult().winner === 'blue', 'Tam tur sonunda hedef puana ulaşan takım kazanır');
+
+  // Sınırsız pas
+  const ug = new CharadesGame({
+    teams: { blue: { name: 'Mavi', players: ['A'] }, red: { name: 'Kırmızı', players: ['B'] } },
+    settings: { rounds: 1, passMode: 'unlimited', modes: ['classic'] },
+    words: cWords.slice(0, 15),
+  });
+  ug.prepareTurn(); ug.startTurn();
+  ug.pass(); ug.pass(); ug.pass(); ug.pass();
+  ok(ug.canPass() && ug.unlimitedPasses === true, 'Sessiz Sinema sınırsız pas modunda pas hakkı hiç bitmez');
 }
 
 async function shareUnitTests() {

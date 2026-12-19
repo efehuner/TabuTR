@@ -15,7 +15,9 @@ function scoreboardHTML(game, activeIdx = null) {
         <div class="score score-${t.key} ${activeIdx === i ? 'active' : ''}">
           <span class="score-name">${esc(t.name)}</span>
           <span class="score-value" data-score="${t.key}">${t.score}</span>
-          <span class="score-pass">Pas: <b data-pass="${t.key}">${t.passesLeft}</b></span>
+          ${game.passMode === 'turn'
+            ? `<span class="score-pass">Tur Başına Pas: <b>${game.turnPasses}</b></span>`
+            : `<span class="score-pass">Pas: <b data-pass="${t.key}">${game.unlimitedPasses ? '∞' : t.passesLeft}</b></span>`}
         </div>`).join('')}
     </div>`;
 }
@@ -62,20 +64,26 @@ export function renderCharadesIntro(view, { game }) {
     ruleItems.push(`<li><b>📖 Sahne &amp; Hikâye:</b> Ekrandaki kısa olayı sessizce canlandır! Takımın <b>Tahmin Edilecek Olayı</b> bilince <b>DOĞRU</b>'ya bas (<b>+${game.scenePoints} puan</b>).</li>`);
   }
 
+  const roundLabel = game.winMode === 'targetScore'
+    ? `Tur ${turn.round} · Hedef ${game.targetScore}`
+    : `Tur ${turn.round} / ${game.rounds}`;
+
   view.classList.add('turn-intro', `bg-${team.key}`);
   view.innerHTML = `
     <div class="intro-top">
       <button class="btn btn-ghost-light btn-sm" type="button" data-action="quit">✕ Oyundan Çık</button>
-      <span class="round-pill">🎬 Tur ${turn.round} / ${game.rounds}</span>
+      <span class="round-pill">🎬 ${roundLabel}</span>
     </div>
     <div class="intro-center bomb-intro-center">
       <div class="intro-team">${esc(team.name)}</div>
       <div class="intro-player">${esc(turn.player)}</div>
       <div class="intro-msg">🎬 Sessiz Sinema Sırası Sende!</div>
       <div class="intro-info">
-        <div><span>Kalan Tur</span><b>${game.remainingRounds}</b></div>
+        ${game.winMode === 'targetScore'
+          ? `<div><span>Hedef Puan</span><b>${game.targetScore}</b></div>`
+          : `<div><span>Kalan Tur</span><b>${game.remainingRounds}</b></div>`}
         <div><span>Süre</span><b>${game.settings.turnTime} sn</b></div>
-        <div><span>Takım Pas Hakkı</span><b>${team.passesLeft}</b></div>
+        <div><span>${game.passMode === 'turn' ? 'Tur Pas Hakkı' : 'Takım Pas Hakkı'}</span><b>${game.unlimitedPasses ? '∞' : (game.passMode === 'turn' ? game.turnPasses : team.passesLeft)}</b></div>
       </div>
       <div class="bomb-rules">
         <div class="bomb-box-title">📖 Nasıl Oynanır?</div>
@@ -107,12 +115,17 @@ export function renderCharadesPlay(view, { game }) {
 
   let taskCompleted = false;
 
+  const roundPill = game.winMode === 'targetScore'
+    ? `Tur ${turn.round} · Hedef ${game.targetScore}`
+    : `Tur ${turn.round}/${game.rounds}`;
+  const foulSub = game.foulPenalty === 0 ? 'Ceza Yok' : `−${game.foulPenalty} Puan`;
+
   view.classList.add('play', `play-${team.key}`);
   view.innerHTML = `
     <div class="play-top">
       <button class="btn btn-ghost btn-sm" type="button" data-action="quit">✕ Çık</button>
       <div class="play-who"><span class="team-dot dot-${team.key}"></span><b>${esc(turn.player)}</b> · ${esc(team.name)}</div>
-      <span class="round-pill dark">Tur ${turn.round}/${game.rounds}</span>
+      <span class="round-pill dark">${roundPill}</span>
     </div>
 
     <div class="timer" data-timer role="timer" aria-live="off">
@@ -142,7 +155,7 @@ export function renderCharadesPlay(view, { game }) {
     </div>
 
     <div class="answer-buttons charades-actions" data-answers>
-      <button class="btn btn-taboo" type="button" data-answer="foul">KONUŞTU<small>−1 Puan</small></button>
+      <button class="btn btn-taboo" type="button" data-answer="foul">KONUŞTU<small>${foulSub}</small></button>
       <button class="btn btn-pass" type="button" data-answer="pass">PAS<small data-pass-left></small></button>
       <button class="btn btn-correct" type="button" data-answer="correct">DOĞRU<small data-correct-pts>+1 Puan</small></button>
     </div>
@@ -237,13 +250,15 @@ export function renderCharadesPlay(view, { game }) {
     game.teams.forEach((t) => {
       $(`[data-score="${t.key}"]`).textContent = t.score;
       const passEl = $(`[data-pass="${t.key}"]`);
-      if (passEl) passEl.textContent = t.passesLeft;
+      if (passEl) passEl.textContent = game.unlimitedPasses ? '∞' : t.passesLeft;
     });
     $('[data-stat="correct"]').textContent = turn.correct;
     $('[data-stat="foul"]').textContent = turn.taboo;
     $('[data-stat="bonus"]').textContent = turn.bonus;
     $('[data-stat="pass"]').textContent = turn.pass;
-    $('[data-pass-left]').textContent = `Kalan: ${team.passesLeft}`;
+    $('[data-pass-left]').textContent = game.unlimitedPasses
+      ? 'Sınırsız'
+      : (game.passMode === 'turn' ? `Bu tur: ${turn.passesLeft}` : `Kalan: ${team.passesLeft}`);
     $('[data-answer="pass"]').disabled = !game.canPass();
   };
 

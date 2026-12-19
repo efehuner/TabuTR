@@ -412,8 +412,12 @@ export function renderResults(view, { game }) {
       settings: game.mode === 'charades'
         ? {
             turnTime: game.settings.turnTime,
-            passMode: 'game',
+            passMode: game.passMode,
             passes: game.passesPerTeam,
+            turnPasses: game.turnPasses,
+            unlimitedPasses: game.unlimitedPasses,
+            winMode: game.winMode,
+            targetScore: game.targetScore,
           }
         : {
             turnTime: game.settings.turnTime,
