@@ -88,11 +88,11 @@ export function renderPuppetIntro(view, { game }) {
         <ol>
           <li><b>🗣️ Yönlendirici</b> yalnızca fiziksel komutlar verir (<em>"elini kaldır, zıpla, tutuyormuş gibi yap"</em>).</li>
           <li>Nesne adı, yer veya dolaylı ipucu vermek yasaktır (<b>🚫 İhlal</b>).</li>
-          <li><b>🪆 Kukla</b> hareketleri uygular ve ne yaptığını tahmin eder (<b>+1 puan</b>).</li>
+          <li><b>🪆 Kukla</b> hareketleri uygular; kukla ve takım arkadaşları ne yaptığını tahmin eder (<b>+1 puan</b>).</li>
         </ol>
       </div>
       <button class="btn btn-start" type="button" data-action="start">▶ Başlat</button>
-      <p class="intro-note">Telefonu yalnızca <b>${esc(turn.narrator)}</b> görsün. Kukla (${esc(turn.actor)}) ekrana bakmasın!</p>
+      <p class="intro-note">Telefonu yalnızca <b>${esc(turn.narrator)}</b> görsün. Kukla (${esc(turn.actor)}) ve takım arkadaşları ekrana bakmasın!</p>
     </div>
     ${scoreboardHTML(game, turn.teamIndex)}`;
 

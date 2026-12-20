@@ -32,7 +32,7 @@ export function renderGameSelect(view) {
             <span class="gameselect-icon">🪆</span>
             <div class="gameselect-body">
               <b>Kukla</b>
-              <small>Sadece fiziksel komutlarla yönlendir, kukla tahmin etsin.</small>
+              <small>Fiziksel komutlarla yönlendir; kukla ve takım arkadaşları tahmin etsin.</small>
             </div>
             <span class="gameselect-arrow" aria-hidden="true">→</span>
           </button>

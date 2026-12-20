@@ -66,7 +66,7 @@ export function renderPuppetSetup(view) {
         <h3 class="section-title">📖 Nasıl Oynanır?</h3>
         <p class="hint" style="margin-top: 0;">
           🗣️ <b>Yönlendirici</b> ekrandaki eylemi görür ve yalnızca fiziksel komutlar verir (<em>"elini kaldır, zıpla, tutuyormuş gibi yap"</em>).
-          Bilgi veya dolaylı ipucu vermek yasaktır! 🪆 <b>Kukla</b> hareketleri uygulayıp ne yaptığını tahmin eder.
+          Bilgi veya dolaylı ipucu vermek yasaktır! 🪆 <b>Kukla</b> hareketleri uygular; kukla ve takım arkadaşları ne yaptığını tahmin eder.
         </p>
       </section>
 
