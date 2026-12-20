@@ -26,9 +26,13 @@ import {
   CHARADES_DIFFICULTIES,
   CHARADES_CATEGORIES,
   DEFAULT_CHARADES_SETTINGS,
+  PUPPET_DIFFICULTIES,
+  PUPPET_CATEGORIES,
+  DEFAULT_PUPPET_SETTINGS,
 } from './config.js';
 import { getBuiltInWords } from './data/defaultWords.js';
 import { getBuiltInCharadesWords, getBuiltInCharadesTasks, getBuiltInCharadesScenes } from './data/charadesData.js';
+import { getBuiltInPuppetCards } from './data/puppetData.js';
 import { clamp, deepClone, uid } from './utils.js';
 
 const PREFIX = 'tabutr.';
@@ -53,6 +57,9 @@ const KEYS = {
   charadesAllTasks: 'charades.tasks',
   charadesAllScenes: 'charades.scenes',
   charadesSeen: 'charades.seen',
+  puppetSettings: 'puppet.settings',
+  puppetCards: 'puppet.cards',
+  puppetSeen: 'puppet.seen',
 };
 
 let memoryFallback = {};
@@ -476,4 +483,73 @@ export function resetCharadesScenes() {
   delete memoryFallback[KEYS.charadesAllScenes];
   delete memoryFallback[KEYS.charadesScenes];
   return getBuiltInCharadesScenes();
+}
+
+/* ═════════════ Kukla Modu Ayarları & Kartları ═════════════ */
+const validPuppetDiffs = PUPPET_DIFFICULTIES.map((d) => d.id);
+const validPuppetCats = PUPPET_CATEGORIES.map((c) => c.id);
+
+function normalizePuppetSettings(raw) {
+  const stored = raw && typeof raw === 'object' ? raw : {};
+  const s = { ...DEFAULT_PUPPET_SETTINGS, ...stored };
+  s.winMode = s.winMode === 'targetScore' ? 'targetScore' : 'rounds';
+  if (!TIME_OPTIONS.includes(Number(s.turnTime))) s.turnTime = DEFAULT_PUPPET_SETTINGS.turnTime;
+  s.rounds = clamp(Number(s.rounds) || DEFAULT_PUPPET_SETTINGS.rounds, ROUND_LIMITS.min, ROUND_LIMITS.max);
+  s.targetScore = clamp(Number(s.targetScore) || DEFAULT_PUPPET_SETTINGS.targetScore, TARGET_SCORE_LIMITS.min, TARGET_SCORE_LIMITS.max);
+  if (!PASS_MODES.includes(stored.passMode)) {
+    s.passMode = stored.unlimitedPasses ? 'unlimited' : DEFAULT_PUPPET_SETTINGS.passMode;
+  }
+  const hasPasses = s.passes !== '' && s.passes != null && Number.isFinite(Number(s.passes));
+  s.passes = clamp(
+    hasPasses ? Number(s.passes) : DEFAULT_PUPPET_SETTINGS.passes,
+    PASS_LIMITS.min,
+    PASS_LIMITS.max,
+  );
+  s.turnPasses = clamp(Number(s.turnPasses) || DEFAULT_PUPPET_SETTINGS.turnPasses, TURN_PASS_LIMITS.min, TURN_PASS_LIMITS.max);
+  s.unlimitedPasses = s.passMode === 'unlimited';
+  const hasFp = s.foulPenalty !== '' && s.foulPenalty != null && Number.isFinite(Number(s.foulPenalty));
+  const fp = hasFp ? Number(s.foulPenalty) : NaN;
+  s.foulPenalty = TABOO_PENALTIES.includes(fp) ? fp : DEFAULT_PUPPET_SETTINGS.foulPenalty;
+  const diffs = Array.isArray(s.difficulties) ? s.difficulties.filter((d) => validPuppetDiffs.includes(d)) : [];
+  s.difficulties = diffs.length ? [...new Set(diffs)] : [...DEFAULT_PUPPET_SETTINGS.difficulties];
+  const cats = Array.isArray(s.categories) ? s.categories.filter((c) => validPuppetCats.includes(c)) : [];
+  s.categories = cats.length ? [...new Set(cats)] : [...DEFAULT_PUPPET_SETTINGS.categories];
+  return s;
+}
+
+export function getPuppetSettings() {
+  return normalizePuppetSettings(read(KEYS.puppetSettings, {}));
+}
+
+export function savePuppetSettings(s) {
+  return write(KEYS.puppetSettings, normalizePuppetSettings(s));
+}
+
+export function getPuppetCards() {
+  if (hasKey(KEYS.puppetCards)) {
+    const list = read(KEYS.puppetCards, []);
+    return Array.isArray(list) ? list : getBuiltInPuppetCards();
+  }
+  return getBuiltInPuppetCards();
+}
+
+export function savePuppetCards(list) {
+  return write(KEYS.puppetCards, Array.isArray(list) ? list : []);
+}
+
+export function resetPuppetCards() {
+  try {
+    localStorage.removeItem(PREFIX + KEYS.puppetCards);
+  } catch { /* yok say */ }
+  delete memoryFallback[KEYS.puppetCards];
+  return getBuiltInPuppetCards();
+}
+
+export function getSeenPuppet() {
+  const list = read(KEYS.puppetSeen, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export function saveSeenPuppet(ids) {
+  return write(KEYS.puppetSeen, Array.isArray(ids) ? ids : []);
 }

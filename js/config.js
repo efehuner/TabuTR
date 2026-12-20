@@ -160,3 +160,37 @@ export const DEFAULT_CHARADES_SETTINGS = {
   secretTaskBonus: 1,
   scenePoints: 2,
 };
+
+/* ═════════════ Kukla Modu (Yönlendir & Bil) Sabitleri ═════════════ */
+export const PUPPET_MIN_PLAYERS_PER_TEAM = 2;
+
+export const PUPPET_DIFFICULTIES = [
+  { id: 'easy', label: 'Kolay' },
+  { id: 'medium', label: 'Orta' },
+  { id: 'hard', label: 'Zor' },
+];
+export const PUPPET_DIFFICULTY_MAP = Object.fromEntries(PUPPET_DIFFICULTIES.map((d) => [d.id, d]));
+
+export const PUPPET_CATEGORIES = [
+  { id: 'gunluk', label: '🚗 Günlük Eylemler' },
+  { id: 'mutfak', label: '🍳 Mutfak & Ev' },
+  { id: 'spor', label: '⚽ Spor & Hareket' },
+  { id: 'meslek', label: '👷 Meslek Hareketleri' },
+  { id: 'doga', label: '🐾 Hayvan & Doğa' },
+  { id: 'olaylar', label: '🎭 Komik Olaylar' },
+];
+export const PUPPET_CATEGORY_MAP = Object.fromEntries(PUPPET_CATEGORIES.map((c) => [c.id, c]));
+
+export const DEFAULT_PUPPET_SETTINGS = {
+  winMode: 'rounds',       // 'rounds' | 'targetScore'
+  turnTime: 60,
+  rounds: 5,
+  targetScore: 30,
+  passMode: 'game',        // 'game' | 'turn' | 'unlimited'
+  passes: 5,               // Oyun boyunca pas hakkı (0–30)
+  turnPasses: 3,           // Tur başına pas hakkı (1–7)
+  unlimitedPasses: false,
+  foulPenalty: 1,          // İpucu ihlali cezası: 0 | 1 | 2
+  difficulties: ['easy', 'medium', 'hard'],
+  categories: PUPPET_CATEGORIES.map((c) => c.id),
+};

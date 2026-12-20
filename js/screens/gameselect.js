@@ -1,4 +1,4 @@
-/** Oyun seçimi ekranı: Tabu veya Sessiz Sinema. */
+/** Oyun seçimi ekranı: Tabu, Sessiz Sinema veya Kukla. */
 import { navigate } from '../router.js';
 import { headerHTML } from '../ui.js';
 
@@ -27,11 +27,21 @@ export function renderGameSelect(view) {
             </div>
             <span class="gameselect-arrow" aria-hidden="true">→</span>
           </button>
+
+          <button type="button" class="gameselect-card game-puppet" data-select-game="puppet">
+            <span class="gameselect-icon">🪆</span>
+            <div class="gameselect-body">
+              <b>Kukla</b>
+              <small>Sadece fiziksel komutlarla yönlendir, kukla tahmin etsin.</small>
+            </div>
+            <span class="gameselect-arrow" aria-hidden="true">→</span>
+          </button>
         </div>
       </section>
     </div>`;
 
   view.querySelector('[data-select-game="tabu"]').addEventListener('click', () => navigate('setup'));
   view.querySelector('[data-select-game="charades"]').addEventListener('click', () => navigate('charadessetup'));
+  view.querySelector('[data-select-game="puppet"]').addEventListener('click', () => navigate('puppetsetup'));
   view.querySelector('[data-action="back"]').addEventListener('click', () => navigate('menu'));
 }

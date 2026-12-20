@@ -927,3 +927,53 @@ button.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
   background: linear-gradient(180deg, #475569, #334155);
   box-shadow: 0 6px 0 #1e293b;
 }
+
+/* ——— Kukla Modu Rol Kartları ——— */
+.puppet-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+  margin: 6px auto 2px;
+}
+.puppet-role-card {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(8px);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+}
+.puppet-role-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  opacity: 0.92;
+}
+.puppet-role-name {
+  font-size: clamp(1.25rem, 5.2vw, 1.7rem);
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+:root[data-theme="dark"] .puppet-role-card {
+  background: rgba(15, 23, 42, 0.36);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+@media (max-width: 420px) {
+  .puppet-role-card {
+    padding: 10px 10px;
+  }
+}
+@media (max-width: 360px) {
+  .puppet-roles {
+    grid-template-columns: 1fr;
+  }
+}

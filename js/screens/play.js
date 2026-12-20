@@ -1,7 +1,7 @@
 /** Oyun ekranları: oyuncu sırası, Tabu kartı, tur sonu ve oyun sonu. */
 import { navigate } from '../router.js';
 import { openModal, confirmDialog, toast } from '../ui.js';
-import { getSettings, addReport, addHistory, getSeenWords, saveSeenWords, getSeenCharades, saveSeenCharades } from '../storage.js';
+import { getSettings, addReport, addHistory, getSeenWords, saveSeenWords, getSeenCharades, saveSeenCharades, getSeenPuppet, saveSeenPuppet } from '../storage.js';
 import { PHASE } from '../game.js';
 import { CountdownTimer } from '../timer.js';
 import { WARNING_SECONDS, REPORT_REASONS, DIFFICULTY_MAP } from '../config.js';
@@ -14,6 +14,7 @@ import { launchConfetti } from '../confetti.js';
 function scoreboardHTML(game, activeIdx = null) {
   const isMinWords = game.mode === 'minwords';
   const isCharades = game.mode === 'charades';
+  const isPuppet = game.mode === 'puppet';
   return `
     <div class="scoreboard">
       ${game.teams.map((t, i) => `
@@ -38,6 +39,12 @@ function recordSeen(game) {
     const set = new Set(getSeenCharades());
     used.forEach((id) => set.add(id));
     saveSeenCharades([...set].slice(-2000));
+    return;
+  }
+  if (game.mode === 'puppet') {
+    const set = new Set(getSeenPuppet());
+    used.forEach((id) => set.add(id));
+    saveSeenPuppet([...set].slice(-2000));
     return;
   }
   const set = new Set(getSeenWords());
@@ -405,11 +412,11 @@ export function renderResults(view, { game }) {
       roundsPlanned: r.roundsPlanned,
       bluePlayers: r.blue.players,
       redPlayers: r.red.players,
-      wordSet: game.mode === 'charades' ? 'charades' : (game.wordSet || 'default'),
+      wordSet: game.mode === 'charades' ? 'charades' : (game.mode === 'puppet' ? 'puppet' : (game.wordSet || 'default')),
       mode: game.mode || 'classic',
       scoreUnit: r.scoreUnit || 'puan',
-      wordSetLabel: game.mode === 'charades' ? 'Sessiz Sinema' : (game.wordSetLabel || ''),
-      settings: game.mode === 'charades'
+      wordSetLabel: game.mode === 'charades' ? 'Sessiz Sinema' : (game.mode === 'puppet' ? 'Kukla' : (game.wordSetLabel || '')),
+      settings: (game.mode === 'charades' || game.mode === 'puppet')
         ? {
             turnTime: game.settings.turnTime,
             passMode: game.passMode,
@@ -463,6 +470,7 @@ export function renderResults(view, { game }) {
   }
   const isMinWords = game.mode === 'minwords';
   const isCharades = game.mode === 'charades';
+  const isPuppet = game.mode === 'puppet';
   const unitLabel = r.scoreUnit || 'puan';
   const mvp = isMinWords
     ? [...playerStats.values()].filter((p) => p.correct > 0).sort((a, b) => (a.net - b.net) || (b.correct - a.correct))[0]
@@ -503,10 +511,10 @@ export function renderResults(view, { game }) {
                <span>⏭ ${totals.pass} Pas</span>
                <span>💬 ${r.blue.score + r.red.score} Toplam Kelime</span>
              </div>`
-          : `${mvp && (mvp.correct > 0 || mvp.net > 0) ? `<div class="mvp-line">⭐ Günün Yıldızı: <b>${esc(mvp.name)}</b> (${mvp.correct} doğru${!isCharades && mvp.taboo ? `, ${mvp.taboo} tabu` : ''})</div>` : ''}
+          : `${mvp && (mvp.correct > 0 || mvp.net > 0) ? `<div class="mvp-line">⭐ Günün Yıldızı: <b>${esc(mvp.name)}</b> (${mvp.correct} doğru${!isCharades && mvp.taboo ? `, ${mvp.taboo} ${isPuppet ? 'ihlal' : 'tabu'}` : ''})</div>` : ''}
              <div class="totals-row">
                <span>✔ ${totals.correct} Doğru</span>
-               ${isCharades ? '' : `<span>✖ ${totals.taboo} Tabu</span>`}
+               ${isCharades ? '' : (isPuppet ? `<span>🚫 ${totals.taboo} İhlal</span>` : `<span>✖ ${totals.taboo} Tabu</span>`)}
                <span>⏭ ${totals.pass} Pas</span>
              </div>`}
       </div>
@@ -518,7 +526,7 @@ export function renderResults(view, { game }) {
     </div>`;
 
   view.querySelector('[data-action="menu"]').addEventListener('click', () => navigate('menu'));
-  view.querySelector('[data-action="again"]').addEventListener('click', () => navigate(isCharades ? 'charadessetup' : 'setup'));
+  view.querySelector('[data-action="again"]').addEventListener('click', () => navigate(isCharades ? 'charadessetup' : (isPuppet ? 'puppetsetup' : 'setup')));
 
   if (winnerKey !== 'draw') {
     return launchConfetti(view);

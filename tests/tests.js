@@ -1,8 +1,10 @@
 /* TabuTR – Tarayıcı içi otomatik testler (birim + arayüz akışı). */
 import { TabuGame, BombGame, MinWordsGame, PHASE } from '../js/game.js';
 import { CharadesGame } from '../js/charadesGame.js';
+import { PuppetGame } from '../js/puppetGame.js';
 import { getBuiltInWords, BUILT_IN_COUNTS_BY_DIFFICULTY } from '../js/data/defaultWords.js';
 import { getBuiltInCharadesWords, getBuiltInCharadesTasks, getBuiltInCharadesScenes } from '../js/data/charadesData.js';
+import { getBuiltInPuppetCards } from '../js/data/puppetData.js';
 import { parseBulkText, parseImportJSON } from '../js/bulkParser.js';
 import { getCustomSets, createCustomSet, updateCustomSet, deleteCustomSet } from '../js/storage.js';
 import { encodeSetToCode, decodeSetFromCode, formatShareMessage, buildShareUrl } from '../js/share.js';
@@ -446,6 +448,111 @@ function charadesUnitTests() {
   ug.prepareTurn(); ug.startTurn();
   ug.pass(); ug.pass(); ug.pass(); ug.pass();
   ok(ug.canPass() && ug.unlimitedPasses === true, 'Sessiz Sinema sınırsız pas modunda pas hakkı hiç bitmez');
+}
+
+function puppetUnitTests() {
+  const pCards = getBuiltInPuppetCards();
+  ok(pCards.length === 240, `Kukla veri seti tam 240 kart içeriyor (${pCards.length})`);
+  ok(
+    pCards.every((c) => c.id && c.word && c.category && c.difficulty),
+    'Her Kukla kartında id, eylem, kategori ve zorluk bilgisi var',
+  );
+  const pNorms = pCards.map((c) => c.word.toLocaleLowerCase('tr-TR'));
+  const pDups = pNorms.filter((w, i) => pNorms.indexOf(w) !== i);
+  ok(pDups.length === 0, `Kukla kartlarında tekrar eden eylem yok ${pDups.length ? '(' + pDups.join(', ') + ')' : ''}`);
+
+  // Takım başına en az 2 oyuncu zorunluluğu
+  let threwLowBlue = false;
+  try {
+    new PuppetGame({
+      teams: { blue: { name: 'Mavi', players: ['Tek'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+      settings: { rounds: 1 },
+      cards: pCards.slice(0, 20),
+    });
+  } catch { threwLowBlue = true; }
+  let threwLowRed = false;
+  try {
+    new PuppetGame({
+      teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['Tek'] } },
+      settings: { rounds: 1 },
+      cards: pCards.slice(0, 20),
+    });
+  } catch { threwLowRed = true; }
+  ok(threwLowBlue && threwLowRed, 'Kukla Modu takım başına 2 oyuncudan az iken başlatmayı reddeder');
+
+  // Adil Yönlendirici + Kukla eşleştirmesi (her turda narrator !== actor, herkes yönlendirici olmadan tekrar etmez)
+  let pairDistinctOk = true;
+  let narratorCycleOk = true;
+  for (let sim = 0; sim < 40; sim++) {
+    const pg = new PuppetGame({
+      teams: { blue: { name: 'Mavi', players: ['A', 'B', 'C'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+      settings: { rounds: 6, passes: 3 },
+      cards: pCards.slice(0, 30),
+    });
+    const blueNarrators = [];
+    const redNarrators = [];
+    while (true) {
+      const t = pg.prepareTurn();
+      if (!t) break;
+      if (!t.narrator || !t.actor || t.narrator === t.actor) pairDistinctOk = false;
+      if (t.teamIndex === 0) blueNarrators.push(t.narrator);
+      else redNarrators.push(t.narrator);
+      pg.startTurn();
+      pg.endTurn();
+    }
+    if (new Set(blueNarrators.slice(0, 3)).size !== 3 || new Set(blueNarrators.slice(3, 6)).size !== 3) {
+      narratorCycleOk = false;
+    }
+    if (new Set(redNarrators.slice(0, 2)).size !== 2 || new Set(redNarrators.slice(2, 4)).size !== 2) {
+      narratorCycleOk = false;
+    }
+  }
+  ok(pairDistinctOk, 'Kukla Modunda her turda Yönlendirici ve Kukla farklı oyunculardır');
+  ok(narratorCycleOk, 'Kukla Modunda takımdaki herkes yönlendirici olmadan aynı oyuncu tekrar seçilmez');
+
+  // Puanlama: correct (+1), foul (-foulPenalty), pass (game modu) & rounds bitişi
+  const pg1 = new PuppetGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+    settings: { winMode: 'rounds', rounds: 1, passMode: 'game', passes: 1, foulPenalty: 2 },
+    cards: pCards.slice(0, 20),
+  });
+  pg1.prepareTurn();
+  const pc1 = pg1.startTurn();
+  ok(Boolean(pc1?.word), 'Kukla Modu tur başlayınca kart çeker');
+  pg1.correct(); pg1.correct(); // +2
+  ok(pg1.teams[0].score === 2 && pg1.current.correct === 2, 'Kukla Modunda DOĞRU +1 puan verir');
+  pg1.foul(); // -2 => 0
+  ok(pg1.teams[0].score === 0 && pg1.current.taboo === 1, 'Kukla Modunda İHLAL seçilen cezayı (-2) düşer');
+  ok(pg1.canPass() && pg1.pass() && !pg1.canPass() && pg1.pass() === null && pg1.teams[0].score === 0, 'Kukla Modunda oyun boyunca pas hakkı doğru çalışır ve puanı değiştirmez');
+  pg1.endTurn();
+  pg1.prepareTurn(); pg1.startTurn(); pg1.correct(); pg1.endTurn();
+  ok(pg1.phase === PHASE.GAME_OVER && pg1.getResult().mode === 'puppet' && pg1.getResult().winner === 'red', 'Kukla Modunda tur sayısı dolunca oyun biter ve kazanan doğru belirlenir');
+
+  // Tur başına pas + hedef puan modu
+  const pg2 = new PuppetGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+    settings: { winMode: 'targetScore', targetScore: 2, passMode: 'turn', turnPasses: 1, foulPenalty: 1 },
+    cards: pCards.slice(0, 20),
+  });
+  pg2.prepareTurn(); pg2.startTurn();
+  ok(pg2.pass() && !pg2.canPass() && pg2.current.passesLeft === 0, 'Kukla Modunda tur başına pas hakkı bitince pas devre dışı kalır');
+  pg2.correct(); pg2.correct(); // Mavi: 2
+  pg2.endTurn();
+  ok(pg2.phase === PHASE.TURN_OVER, 'Kukla hedef puan modunda eşit tur tamamlanmadan oyun bitmez');
+  pg2.prepareTurn(); pg2.startTurn();
+  ok(pg2.canPass() && pg2.current.passesLeft === 1, 'Kukla tur başına pas hakkı yeni turda sıfırlanır');
+  pg2.endTurn();
+  ok(pg2.phase === PHASE.GAME_OVER && pg2.getResult().winner === 'blue', 'Kukla hedef puan modunda tam tur sonunda hedefe ulaşan kazanır');
+
+  // Sınırsız pas modu
+  const pg3 = new PuppetGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+    settings: { rounds: 1, passMode: 'unlimited' },
+    cards: pCards.slice(0, 20),
+  });
+  pg3.prepareTurn(); pg3.startTurn();
+  pg3.pass(); pg3.pass(); pg3.pass(); pg3.pass();
+  ok(pg3.canPass() && pg3.unlimitedPasses === true, 'Kukla sınırsız pas modunda pas hakkı hiç bitmez');
 }
 
 async function shareUnitTests() {
@@ -948,6 +1055,76 @@ async function uiTests() {
     click('[data-go="history"]');
     await waitFor(() => $('.screen-history'), 2000, 'geçmiş sessiz sinema');
     ok($('.history-item').textContent.includes('Sessiz Sinema'), 'Sessiz Sinema oyunu geçmişe türüyle kaydediliyor');
+
+    // ——— Kukla Modu Akışı ———
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü kukla');
+    click('[data-go="gameselect"]');
+    await waitFor(() => $('.screen-gameselect'), 2000, 'oyun seçimi kukla');
+    click('[data-select-game="puppet"]');
+    await waitFor(() => $('.screen-puppetsetup'), 2000, 'kukla kurulum');
+
+    // Kart havuzunu görüntüle, ekle, sil
+    click('[data-action="puppet-cards"]');
+    await waitFor(() => $('.screen-puppeteditor'), 2000, 'kukla kart yöneticisi');
+    ok($('[data-pe-count]').textContent.includes('240'), 'Kukla kart yöneticisinde varsayılan 240 kart listeleniyor');
+    const peForm = $('[data-pe-add]');
+    const peInput = peForm.querySelector('input[name="word"]') || peForm.querySelector('input');
+    peInput.value = 'TestKuklaEylem';
+    peForm.dispatchEvent(new W.Event('submit', { cancelable: true }));
+    await waitFor(() => $('.word-item strong')?.textContent === 'TestKuklaEylem', 2000, 'kukla özel kartı eklendi');
+    ok($('[data-pe-count]').textContent.includes('241') && LS('puppet.cards').length === 241, 'Kukla kartı eklendiğinde havuz 241 oluyor');
+    click('[data-pe-del]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'kukla kart silme onayı');
+    await closeModal();
+    await waitFor(() => $('[data-pe-count]')?.textContent.includes('240'), 2000, 'kukla kartı silindi');
+    ok(LS('puppet.cards').length === 240, 'Kukla kart yöneticisinden kart silinebiliyor');
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-puppetsetup'), 2000, 'kukla kuruluma dönüş');
+
+    // Tur sayısını 1, süreyi 30 sn yap ve oyna
+    click('[data-ps-time="30"]');
+    for (let i = 0; i < 6; i++) click('[data-ps-stepper="rounds"] [data-ps-step="-1"]');
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-puppetintro'), 2000, 'kukla sıra 1');
+    const pRoles1 = $('.puppet-roles');
+    const pNames1 = $$('.puppet-roles .puppet-role-name').map((el) => el.textContent.trim()).filter(Boolean);
+    ok(
+      Boolean(pRoles1) &&
+      (pNames1.length === 2
+        ? (pNames1[0] !== pNames1[1] && ['Ali', 'Ayşe'].includes(pNames1[0]) && ['Ali', 'Ayşe'].includes(pNames1[1]))
+        : (pRoles1.textContent.includes('Ali') && pRoles1.textContent.includes('Ayşe'))),
+      'Kukla giriş ekranında Yönlendirici ve Kukla farklı takım oyuncuları olarak gösteriliyor',
+    );
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-puppetplay'), 2000, 'kukla oyun 1');
+    click('[data-answer="correct"]');
+    click('[data-answer="pass"]');
+    ok($('[data-score="blue"]').textContent === '1', 'Kukla oyun ekranında Doğru puanı artırıyor, Pas değiştirmiyor');
+    click('[data-answer="foul"]');
+    ok($('[data-score="blue"]').textContent === '0', 'Kukla oyun ekranında İHLAL butonu -1 puan düşüyor');
+    await fastForwardTurn();
+    click('[data-action="continue"]');
+    await waitFor(() => $('.screen-puppetintro'), 2000, 'kukla sıra 2');
+    const pRoles2 = $('.puppet-roles');
+    const pNames2 = $$('.puppet-roles .puppet-role-name').map((el) => el.textContent.trim()).filter(Boolean);
+    ok(
+      Boolean(pRoles2) &&
+      (pNames2.length === 2
+        ? (pNames2[0] !== pNames2[1] && ['Can', 'Ece'].includes(pNames2[0]) && ['Can', 'Ece'].includes(pNames2[1]))
+        : (pRoles2.textContent.includes('Can') && pRoles2.textContent.includes('Ece'))),
+      'Kukla 2. sırada Kırmızı takım için farklı Yönlendirici ve Kukla gösteriliyor',
+    );
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-puppetplay'), 2000, 'kukla oyun 2');
+    await fastForwardTurn();
+    click('[data-action="continue"]');
+    await waitFor(() => $('.screen-results'), 2000, 'kukla sonuçlar');
+    click('[data-action="menu"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü');
+    click('[data-go="history"]');
+    await waitFor(() => $('.screen-history'), 2000, 'geçmiş kukla');
+    ok($('.history-item').textContent.includes('Kukla'), 'Kukla oyunu geçmişe türüyle kaydediliyor');
   } catch (e) {
     ok(false, 'Arayüz testi hatası: ' + e.message);
   } finally {
@@ -959,6 +1136,7 @@ async function uiTests() {
 (async () => {
   try { unitTests(); } catch (e) { ok(false, 'Birim testi hatası: ' + e.message); }
   try { charadesUnitTests(); } catch (e) { ok(false, 'Sessiz Sinema birim testi hatası: ' + e.message); }
+  try { puppetUnitTests(); } catch (e) { ok(false, 'Kukla birim testi hatası: ' + e.message); }
   try { await shareUnitTests(); } catch (e) { ok(false, 'Paylaşım testi hatası: ' + e.message); }
   await uiTests();
   out.innerHTML = lines.map((l) => `<span class="${l.startsWith('✔') ? 'pass' : 'fail'}">${l}</span>`).join('\n')

@@ -12,6 +12,7 @@ function winnerText(g) {
 
 function modeBadge(mode) {
   if (mode === 'charades') return '🎬 Sessiz Sinema';
+  if (mode === 'puppet') return '🪆 Kukla';
   if (mode === 'bomb') return '💣 Bomba';
   if (mode === 'minwords') return '🗣️ Az Kelime';
   return '🎯 Tabu';
