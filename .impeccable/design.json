@@ -187,7 +187,7 @@
       "paper-canvas": {
         "role": "neutral",
         "displayName": "Kâğıt Zemin",
-        "canonical": "#f5f7fa",
+        "canonical": "#f7f9fc",
         "tonalRamp": [
           "#1e293b",
           "#475569",
@@ -195,8 +195,8 @@
           "#94a3b8",
           "#cbd5e1",
           "#e2e8f0",
-          "#edf0f5",
-          "#f5f7fa"
+          "#f1f5fb",
+          "#f7f9fc"
         ]
       },
       "card-white": {
@@ -232,45 +232,45 @@
       "midnight-stage": {
         "role": "neutral",
         "displayName": "Gece Sahnesi",
-        "canonical": "#0b1120",
+        "canonical": "#0e1930",
         "tonalRamp": [
-          "#060a14",
-          "#0b1120",
-          "#121a2b",
-          "#1a2438",
-          "#334155",
-          "#475569",
-          "#94a3b8",
-          "#e2e8f0"
+          "#060c1a",
+          "#091326",
+          "#0e1930",
+          "#162442",
+          "#1f3156",
+          "#334a73",
+          "#647b9e",
+          "#94a9c9"
         ]
       },
       "night-card": {
         "role": "neutral",
         "displayName": "Gece Kartı",
-        "canonical": "#121a2b",
+        "canonical": "#162442",
         "tonalRamp": [
-          "#0b1120",
-          "#121a2b",
-          "#1a2438",
-          "#243047",
-          "#334155",
-          "#475569",
-          "#94a3b8",
+          "#0b1529",
+          "#0e1930",
+          "#162442",
+          "#1f3156",
+          "#283e6b",
+          "#3d5685",
+          "#7189b0",
           "#cbd5e1"
         ]
       },
       "night-control": {
         "role": "neutral",
         "displayName": "Gece Kontrol",
-        "canonical": "#1a2438",
+        "canonical": "#1f3156",
         "tonalRamp": [
-          "#0f172a",
-          "#121a2b",
-          "#1a2438",
-          "#243047",
-          "#334155",
-          "#64748b",
-          "#94a3b8",
+          "#0e1930",
+          "#162442",
+          "#1f3156",
+          "#283e6b",
+          "#334a73",
+          "#526a94",
+          "#94a9c9",
           "#e2e8f0"
         ]
       },
@@ -292,31 +292,31 @@
       "night-muted": {
         "role": "neutral",
         "displayName": "Gece Soluk",
-        "canonical": "#94a3b8",
+        "canonical": "#94a9c9",
         "tonalRamp": [
-          "#1e293b",
-          "#334155",
-          "#475569",
-          "#64748b",
-          "#94a3b8",
-          "#cbd5e1",
-          "#e2e8f0",
-          "#f8fafc"
+          "#162442",
+          "#1f3156",
+          "#334a73",
+          "#526a94",
+          "#7189b0",
+          "#94a9c9",
+          "#c2d1e8",
+          "#f1f5f9"
         ]
       },
       "hairline-dark": {
         "role": "neutral",
         "displayName": "İnce Çizgi (Koyu)",
-        "canonical": "rgba(148, 163, 184, 0.14)",
+        "canonical": "rgba(148, 184, 236, 0.16)",
         "tonalRamp": [
-          "#0f172a",
-          "#1e293b",
-          "#334155",
-          "#475569",
-          "#64748b",
-          "#94a3b8",
-          "#cbd5e1",
-          "#e2e8f0"
+          "#0e1930",
+          "#162442",
+          "#1f3156",
+          "#334a73",
+          "#526a94",
+          "#7189b0",
+          "#94a9c9",
+          "#cbd5e1"
         ]
       },
       "focus-sky": {
@@ -536,11 +536,11 @@
   ],
   "narrative": {
     "northStar": "Masaüstü Parti Arenası",
-    "overview": "TabuTR is designed as a calm, modern tabletop party arena for a single shared smartphone. Following a deliberate `/impeccable quieter` refinement, all decorative gradients, colored glows, heavy drop shadows, frosted blurs, thick one-sided accent bars, and 3D push-button ledges were stripped away in favor of flat matte surfaces, crisp `1px` hairlines, generous breathing room, and clear typographic hierarchy.\n\nEvery visual choice prioritizes speed under a countdown clock and comfort across real living rooms, cafes, and dimly lit spaces. The dark main-menu stage (`#0b1120`) and deep matte team handoff screens (`#172554`, `#6b102c`) anchor the competitive atmosphere without spotlight glare, while setup and active play cards stay uncluttered and effortlessly readable at a single glance.\n\nVisual discipline is just as important as energy. TabuTR deliberately rejects childish or cartoonish game clutter, over-saturated neon glare that fatigues eyes in dim rooms, slow decorative animations that delay turns, and heavy multi-layer GPU effects that bog down entry-level Android hardware.",
+    "overview": "TabuTR is designed as a calm, modern tabletop party arena for a single shared smartphone. Following a deliberate `/impeccable quieter` refinement, all decorative gradients, colored glows, heavy drop shadows, frosted blurs, thick one-sided accent bars, and 3D push-button ledges were stripped away in favor of flat matte surfaces, crisp `1px` hairlines, generous breathing room, and clear typographic hierarchy.\n\nEvery visual choice prioritizes speed under a countdown clock and comfort across real living rooms, cafes, and dimly lit spaces. The main menu and utility screens shift unmistakably between bright off-white (`#ffffff` → `#f1f5fb`) in Light Mode and rich midnight navy (`#142548` → `#0e1a33` → `#091326`) in Dark Mode so players know the active theme at a glance.\n\nVisual discipline is just as important as energy. TabuTR deliberately rejects childish or cartoonish game clutter, over-saturated neon glare that fatigues eyes in dim rooms, slow decorative animations that delay turns, and heavy multi-layer GPU effects that bog down entry-level Android hardware.",
     "keyCharacteristics": [
-      "Flat, matte surfaces framed by crisp `1px` hairlines instead of layered shadows, gradients, or blurs.",
+      "Clean, calm surfaces framed by crisp `1px` hairlines with color-matched glows reserved strictly for selected difficulty chips and word-set cards in Dark Mode.",
       "Instant-read team contrast (`#2563eb` Mavi vs `#e11d48` Kırmızı) and semantic action buttons (`DOĞRU`, `TABU`, `PAS`) with zero 3D ledge bulk.",
-      "Full Light and Dark theme parity with gentle tonal surface stepping (`#0b1120` → `#121a2b` → `#1a2438`).",
+      "Clear Light and Dark theme parity across the whole app including the main menu (`#f7f9fc` / `#ffffff` vs midnight navy `#0e1930` → `#162442` → `#1f3156`).",
       "`Plus Jakarta Sans` with `tabular-nums` timers/scores, subtle `0.15s–0.16s` transitions, and `44px–68px` thumb-friendly controls tuned for budget Android devices."
     ],
     "rules": [
@@ -556,17 +556,17 @@
       },
       {
         "name": "The Dim-Room Contrast Rule",
-        "body": "Dark Mode surfaces step gently from `#0b1120` (canvas) to `#121a2b` (card) to `#1a2438` (interactive control) with soft off-white ink (`#f1f5f9`) rather than pure `#000000` + `#ffffff` glare. Every text-surface pair must remain instantly scannable at arm's length in a low-light room.",
+        "body": "Dark Mode surfaces step gently through rich midnight navy from `#0e1930` (canvas) to `#162442` (card) to `#1f3156` (interactive control) with soft off-white ink (`#f1f5f9`) rather than flat pure black. Every text-surface pair must remain instantly scannable at arm's length in a low-light room.",
         "section": "colors"
       },
       {
         "name": "The Flat Matte Depth Rule",
-        "body": "Never add multi-layer shadows, colored glows, radial background gradients, frosted `backdrop-filter` chrome, or 3D `0 6px 0` push-button ledges. Separate surfaces with tonal steps (`#f5f7fa` / `#ffffff` or `#0b1120` / `#121a2b` / `#1a2438`) and crisp `1px` borders; communicate press feedback with a gentle `scale(0.98)` compression.",
+        "body": "Keep structural surfaces, action buttons, and chrome free of multi-layer shadows, frosted `backdrop-filter` blur, or 3D `0 6px 0` push-button ledges. Separate surfaces with tonal steps (`#f7f9fc` / `#ffffff` or `#0e1930` / `#162442` / `#1f3156`) and crisp `1px` borders; reserve subtle color-matched outer glows strictly for active difficulty chips and selected word-set cards so selection state is unmistakable in Dark Mode.",
         "section": "elevation"
       },
       {
         "name": "The Dark-Room Elevation Rule",
-        "body": "In Dark Mode (`[data-theme=\"dark\"]`), never rely on drop shadows alone to separate stacked surfaces. Pair `--shadow` with explicit surface tonal steps (`#0b1120` → `#121a2b` → `#1a2438`) and `1px` `rgba(148, 163, 184, 0.14)` borders so card boundaries stay crisp on budget OLED and LCD screens.",
+        "body": "In Dark Mode (`[data-theme=\"dark\"]`), never rely on drop shadows alone to separate stacked surfaces. Pair `--shadow` with explicit midnight-navy tonal steps (`#0e1930` → `#162442` → `#1f3156`) and `1px` `rgba(148, 184, 236, 0.16)` borders so card boundaries stay crisp on budget OLED and LCD screens.",
         "section": "elevation"
       }
     ],
@@ -588,6 +588,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "fc60e10822906b74dfe937e8c96cf821f59b912d2370f9ebf9772a7ea6f92017"
+    "digest": "4aa1da82bd116bb97b9f280a9fc390794d25e710d60ac85d0e520c889e073fed"
   }
 }

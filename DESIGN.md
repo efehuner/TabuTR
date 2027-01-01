@@ -14,15 +14,15 @@ colors:
   slate-ink: "#0f172a"
   slate-secondary: "#334155"
   slate-muted: "#64748b"
-  paper-canvas: "#f5f7fa"
+  paper-canvas: "#f7f9fc"
   card-white: "#ffffff"
   hairline-light: "rgba(15, 23, 42, 0.08)"
-  midnight-stage: "#0b1120"
-  night-card: "#121a2b"
-  night-control: "#1a2438"
+  midnight-stage: "#0e1930"
+  night-card: "#162442"
+  night-control: "#1f3156"
   night-ink: "#f1f5f9"
-  night-muted: "#94a3b8"
-  hairline-dark: "rgba(148, 163, 184, 0.14)"
+  night-muted: "#94a9c9"
+  hairline-dark: "rgba(148, 184, 236, 0.16)"
   focus-sky: "#93c5fd"
 typography:
   display:
@@ -157,14 +157,14 @@ components:
 
 TabuTR is designed as a calm, modern tabletop party arena for a single shared smartphone. Following a deliberate `/impeccable quieter` refinement, all decorative gradients, colored glows, heavy drop shadows, frosted blurs, thick one-sided accent bars, and 3D push-button ledges were stripped away in favor of flat matte surfaces, crisp `1px` hairlines, generous breathing room, and clear typographic hierarchy.
 
-Every visual choice prioritizes speed under a countdown clock and comfort across real living rooms, cafes, and dimly lit spaces. The dark main-menu stage (`#0b1120`) and deep matte team handoff screens (`#172554`, `#6b102c`) anchor the competitive atmosphere without spotlight glare, while setup and active play cards stay uncluttered and effortlessly readable at a single glance.
+Every visual choice prioritizes speed under a countdown clock and comfort across real living rooms, cafes, and dimly lit spaces. The main menu and utility screens shift unmistakably between bright off-white (`#ffffff` → `#f1f5fb`) in Light Mode and rich midnight navy (`#142548` → `#0e1a33` → `#091326`) in Dark Mode so players know the active theme at a glance.
 
 Visual discipline is just as important as energy. TabuTR deliberately rejects childish or cartoonish game clutter, over-saturated neon glare that fatigues eyes in dim rooms, slow decorative animations that delay turns, and heavy multi-layer GPU effects that bog down entry-level Android hardware.
 
 **Key Characteristics:**
-- Flat, matte surfaces framed by crisp `1px` hairlines instead of layered shadows, gradients, or blurs.
+- Clean, calm surfaces framed by crisp `1px` hairlines with color-matched glows reserved strictly for selected difficulty chips and word-set cards in Dark Mode.
 - Instant-read team contrast (`#2563eb` Mavi vs `#e11d48` Kırmızı) and semantic action buttons (`DOĞRU`, `TABU`, `PAS`) with zero 3D ledge bulk.
-- Full Light and Dark theme parity with gentle tonal surface stepping (`#0b1120` → `#121a2b` → `#1a2438`).
+- Clear Light and Dark theme parity across the whole app including the main menu (`#f7f9fc` / `#ffffff` vs midnight navy `#0e1930` → `#162442` → `#1f3156`).
 - `Plus Jakarta Sans` with `tabular-nums` timers/scores, subtle `0.15s–0.16s` transitions, and `44px–68px` thumb-friendly controls tuned for budget Android devices.
 
 ## Colors
@@ -190,13 +190,13 @@ A disciplined competition palette pairing two unmistakable team anchors with thr
 - **Mürekkep Laciverti** (`#0f172a`, `--ink`): Light Mode primary copy, Light Mode `.btn-primary` fill, and default toast surface.
 - **Kayrak İkincil** (`#334155`, `--ink-2`): Secondary body copy, inactive segmented controls, and ghost button text in Light Mode.
 - **Sakin Gri** (`#64748b`, `--muted`): Captions, section kickers, helper text, and completed timer digits.
-- **Kâğıt Zemin** (`#f5f7fa`, `--bg`): Cool matte off-white Light Mode canvas and active play backdrop.
+- **Kâğıt Zemin** (`#f7f9fc`, `--bg`): Bright off-white Light Mode canvas (`#ffffff` → `#f1f5fb` on main menu) that clearly distinguishes Light Mode from Dark Mode.
 - **Kart Beyazı** (`#ffffff`, `--card`): Light Mode cards, modals, tabu card body, inputs, and secondary buttons.
-- **İnce Çizgi** (`rgba(15, 23, 42, 0.08)` light / `rgba(148, 163, 184, 0.14)` dark, `--line`): Hairline card edges, dividers, list separators, and neutral control outlines.
-- **Gece Sahnesi** (`#0b1120`, dark `--bg`): Dark Mode canvas and the solid matte backdrop of the main menu and goodbye screens.
-- **Gece Kartı** (`#121a2b`, dark `--card`): Dark Mode card, modal, menu row, and active play-card body surface.
-- **Gece Kontrol** (`#1a2438`): Elevated Dark Mode secondary buttons, active segmented/tab pills, stepper buttons, and hover states.
-- **Gece Mürekkebi & Soluk** (`#f1f5f9` primary / `#cbd5e1` secondary / `#94a3b8` muted): Dark Mode text ladder calibrated to stay crisp without pure-white glare in dim rooms.
+- **İnce Çizgi** (`rgba(15, 23, 42, 0.08)` light / `rgba(148, 184, 236, 0.16)` dark, `--line`): Hairline card edges, dividers, list separators, and neutral control outlines.
+- **Gece Sahnesi** (`#0e1930`, dark `--bg`): Rich saturated midnight-navy Dark Mode canvas (`#122140` → `#0b1529` body, `#142548` → `#0e1a33` → `#091326` menu).
+- **Gece Kartı** (`#162442`, dark `--card`): Elevated midnight-navy Dark Mode card, modal, menu row, and active play-card body surface.
+- **Gece Kontrol** (`#1f3156`): Elevated Dark Mode secondary buttons, active segmented/tab pills, stepper buttons, and hover states (`#283e6b` hover).
+- **Gece Mürekkebi & Soluk** (`#f1f5f9` primary / `#cbd5e1` secondary / `#94a9c9` muted): Dark Mode text ladder calibrated for crisp readability against midnight navy without glare.
 - **Odak Gökyüzü** (`#93c5fd`): Keyboard `:focus-visible` outline (`3px solid`, `2px` offset) across interactive controls.
 
 ### Named Rules
@@ -205,7 +205,7 @@ A disciplined competition palette pairing two unmistakable team anchors with thr
 
 **The Semantic Action Rule.** Green (`#15803d`) always means score/confirm, crimson (`#e11d48`) always means foul/taboo/danger, and amber (`#b45309`) always means pass/bonus/caution. Do not repurpose these three hues for decorative chrome or unrelated status tags.
 
-**The Dim-Room Contrast Rule.** Dark Mode surfaces step gently from `#0b1120` (canvas) to `#121a2b` (card) to `#1a2438` (interactive control) with soft off-white ink (`#f1f5f9`) rather than pure `#000000` + `#ffffff` glare. Every text-surface pair must remain instantly scannable at arm's length in a low-light room.
+**The Dim-Room Contrast Rule.** Dark Mode surfaces step gently through rich midnight navy from `#0e1930` (canvas) to `#162442` (card) to `#1f3156` (interactive control) with soft off-white ink (`#f1f5f9`) rather than flat pure black. Every text-surface pair must remain instantly scannable at arm's length in a low-light room.
 
 ## Typography
 
@@ -247,9 +247,9 @@ TabuTR uses a **flat, matte hierarchy** across the entire application. Instead o
 
 ### Named Rules
 
-**The Flat Matte Depth Rule.** Never add multi-layer shadows, colored glows, radial background gradients, frosted `backdrop-filter` chrome, or 3D `0 6px 0` push-button ledges. Separate surfaces with tonal steps (`#f5f7fa` / `#ffffff` or `#0b1120` / `#121a2b` / `#1a2438`) and crisp `1px` borders; communicate press feedback with a gentle `scale(0.98)` compression.
+**The Flat Matte Depth Rule.** Keep structural surfaces, action buttons, and chrome free of multi-layer shadows, frosted `backdrop-filter` blur, or 3D `0 6px 0` push-button ledges. Separate surfaces with tonal steps (`#f7f9fc` / `#ffffff` or `#0e1930` / `#162442` / `#1f3156`) and crisp `1px` borders; reserve subtle color-matched outer glows strictly for active difficulty chips and selected word-set cards so selection state is unmistakable in Dark Mode.
 
-**The Dark-Room Elevation Rule.** In Dark Mode (`[data-theme="dark"]`), never rely on drop shadows alone to separate stacked surfaces. Pair `--shadow` with explicit surface tonal steps (`#0b1120` → `#121a2b` → `#1a2438`) and `1px` `rgba(148, 163, 184, 0.14)` borders so card boundaries stay crisp on budget OLED and LCD screens.
+**The Dark-Room Elevation Rule.** In Dark Mode (`[data-theme="dark"]`), never rely on drop shadows alone to separate stacked surfaces. Pair `--shadow` with explicit midnight-navy tonal steps (`#0e1930` → `#162442` → `#1f3156`) and `1px` `rgba(148, 184, 236, 0.16)` borders so card boundaries stay crisp on budget OLED and LCD screens.
 
 ## Shapes
 
@@ -303,7 +303,8 @@ Borders stay uniform around all four edges—thick one-sided accent bars (`borde
 - **Bomb Badge (`.bomb-badge`):** Flat matte pill (`1.5px` border, no shadow) with gentle `1.08` beat accelerating to `0.55s` amber `.bomb-urgent` and `0.28s` crimson `.bomb-critical`.
 
 ### Chips, Badges, Inputs & Chrome
-- **Difficulty Chips (`.diff-chip`):** `999px` pill, `8px 14px` padding, `1px` border; active states switch cleanly to solid semantic fills (`#15803d`, `#2563eb`, `#c2410c`, `#7c3aed`) with no colored shadows.
+- **Difficulty Chips (`.diff-chip`):** `999px` pill, `8px 14px` padding, `1px` border; active states switch to semantic fills (`#16a34a` Easy, `#2563eb` Medium, `#ea580c` Hard, `#7c3aed` Very Hard in Dark Mode) with a matching colored outer glow (`0 0 0 2px` + `0 0 12px–16px`) so selected difficulties stand out unmistakably during setup and word-set filtering.
+- **Word-Set Selector Cards (`.set-select-card`):** Active cards display their `--set-accent` border, filled circular checkmark, and in Dark Mode a subtle accent-tinted outer glow (`color-mix` 34% transparent).
 - **Segmented Controls & Tabs:** `12px` track (`#edf0f5` light / `#0f172a` dark, `4px` padding) with `9px` inner pills (`min-height: 44px`/`42px`).
 - **Inputs & Forms:** `44px`–`46px` tap height, `1px` neutral border (`rgba(15, 23, 42, 0.14)` light / `rgba(148, 163, 184, 0.2)` dark), `10px`–`12px` radius, cobalt `:focus` border, crimson `.invalid` state.
 - **Topbar (`.topbar`):** Sticky `3-column` header (`rgba(245,247,250,0.94)` light / `rgba(11,17,32,0.94)` dark, `1px solid var(--line)` bottom edge, no blur).
