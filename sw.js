@@ -1,5 +1,5 @@
 /* TabuTR – Service Worker: çevrimdışı oynanabilirlik için uygulama dosyalarını önbelleğe alır. */
-const CACHE = 'tabutr-v2.7.1';
+const CACHE = 'tabutr-v2.8.2';
 const ASSETS = [
   './',
   './index.html',
@@ -35,6 +35,7 @@ const ASSETS = [
   './js/screens/play.js',
   './js/screens/history.js',
   './js/screens/feedback.js',
+  './js/screens/howtoplay.js',
   './js/screens/gameselect.js',
   './js/screens/charadesSetup.js',
   './js/screens/charadesPlay.js',

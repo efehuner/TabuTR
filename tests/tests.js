@@ -320,6 +320,22 @@ function unitTests() {
   bg.explode();
   ok(bg.phase === PHASE.GAME_OVER, 'Belirlenen bomba sayısı tamamlanınca Bomba Modu biter');
 
+  // Bomba modu 3 vs 2 sıra adaleti (küçük takımda aynı oyuncu üst üste gelmez)
+  const bg32 = new BombGame({
+    teams: { blue: { name: 'Mavi', players: ['A', 'B', 'C'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+    settings: { rounds: 6, passes: 2, winMode: 'rounds' },
+    words: makeWords(30),
+  });
+  bg32.prepareBomb();
+  bg32.startBomb();
+  const redSeq = [];
+  for (let i = 0; i < 12; i++) {
+    if (bg32.current.teamKey === 'red') redSeq.push(bg32.current.player);
+    bg32.correct();
+  }
+  const redNoBackToBack = redSeq.every((p, idx) => idx === 0 || p !== redSeq[idx - 1]);
+  ok(redSeq.length === 6 && redNoBackToBack, `Bomba modunda 3v2 eşleşmesinde Kırmızı sırası üst üste tekrar etmez (${redSeq.join(', ')})`);
+
   // Bomba modu özel süre aralığı
   const bgCustom = new BombGame({
     teams: { blue: { name: 'Mavi', players: ['A', 'B'] }, red: { name: 'Kırmızı', players: ['C', 'D'] } },
@@ -376,7 +392,7 @@ function charadesUnitTests() {
   const cWords = getBuiltInCharadesWords();
   const cTasks = getBuiltInCharadesTasks();
   const cScenes = getBuiltInCharadesScenes();
-  ok(cWords.length === 450 && cTasks.length === 120 && cScenes.length === 120, `Sessiz Sinema veri seti hazır (${cWords.length} kelime, ${cTasks.length} görev, ${cScenes.length} sahne)`);
+  ok(cWords.length === 900 && cTasks.length === 120 && cScenes.length === 120, `Sessiz Sinema veri seti hazır (${cWords.length} kelime, ${cTasks.length} görev, ${cScenes.length} sahne)`);
   ok(new Set(cWords.map((w) => w.word.toLocaleLowerCase('tr-TR'))).size === cWords.length, 'Sessiz Sinema kelimelerinde tekrar yok');
   ok(new Set(cTasks.map((t) => t.text.toLocaleLowerCase('tr-TR'))).size === cTasks.length, 'Sessiz Sinema görevlerinde tekrar yok');
   ok(new Set(cScenes.map((s) => s.scene.toLocaleLowerCase('tr-TR'))).size === cScenes.length, 'Sessiz Sinema sahnelerinde tekrar yok');
@@ -460,6 +476,8 @@ function puppetUnitTests() {
   const pNorms = pCards.map((c) => c.word.toLocaleLowerCase('tr-TR'));
   const pDups = pNorms.filter((w, i) => pNorms.indexOf(w) !== i);
   ok(pDups.length === 0, `Kukla kartlarında tekrar eden eylem yok ${pDups.length ? '(' + pDups.join(', ') + ')' : ''}`);
+  const pTooLong = pCards.filter((c) => c.word.trim().split(/\s+/).length > 3);
+  ok(pTooLong.length === 0, `Kukla kartlarının tamamı en fazla 3 kelimelik (${pTooLong.map((c) => c.word).join(', ')})`);
 
   // Takım başına en az 2 oyuncu zorunluluğu
   let threwLowBlue = false;
@@ -509,6 +527,28 @@ function puppetUnitTests() {
   }
   ok(pairDistinctOk, 'Kukla Modunda her turda Yönlendirici ve Kukla farklı oyunculardır');
   ok(narratorCycleOk, 'Kukla Modunda takımdaki herkes yönlendirici olmadan aynı oyuncu tekrar seçilmez');
+
+  // 3 vs 2 kukla dağılım dengesi
+  let actorBalanceOk = true;
+  for (let sim = 0; sim < 30; sim++) {
+    const pg32 = new PuppetGame({
+      teams: { blue: { name: 'Mavi', players: ['A', 'B', 'C'] }, red: { name: 'Kırmızı', players: ['X', 'Y'] } },
+      settings: { rounds: 12, passes: 3 },
+      cards: pCards.slice(0, 30),
+    });
+    while (true) {
+      const t = pg32.prepareTurn();
+      if (!t) break;
+      pg32.startTurn();
+      pg32.endTurn();
+    }
+    const bVals = Object.values(pg32.teams[0].actorTurns);
+    const rVals = Object.values(pg32.teams[1].actorTurns);
+    if (Math.max(...bVals) - Math.min(...bVals) > 1 || Math.max(...rVals) - Math.min(...rVals) > 1) {
+      actorBalanceOk = false;
+    }
+  }
+  ok(actorBalanceOk, 'Kukla Modunda 3v2 oyununda kukla olma sayıları dengeli dağılır (fark <= 1)');
 
   // Puanlama: correct (+1), foul (-foulPenalty), pass (game modu) & rounds bitişi
   const pg1 = new PuppetGame({
@@ -1009,6 +1049,17 @@ async function uiTests() {
     click('[data-action="back"]');
     await waitFor(() => $('.screen-menu'), 2000, 'geri bildirimden menüye dönüş');
 
+    // ——— Nasıl Oynanır? Ekranı ———
+    click('[data-go="howtoplay"]');
+    await waitFor(() => $('.screen-howtoplay'), 2000, 'nasıl oynanır ekranı');
+    ok($('.howto-content').textContent.includes('Bomba Modu') && $('.howto-content').textContent.includes('Az Kelime'), 'Nasıl Oynanır Tabu sekmesi tüm Tabu modlarını anlatıyor');
+    click('[data-htp-tab="charades"]');
+    ok($('.howto-content').textContent.includes('Gizli Görevli') && $('.howto-content').textContent.includes('Sahne'), 'Nasıl Oynanır Sessiz Sinema sekmesi tüm alt modları anlatıyor');
+    click('[data-htp-tab="puppet"]');
+    ok($('.howto-content').textContent.includes('Yönlendirici') && $('.howto-content').textContent.includes('takım arkadaşları'), 'Nasıl Oynanır Kukla sekmesi kuralları ve örneği gösteriyor');
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'nasıl oynanırdan menüye dönüş');
+
     // ——— Sessiz Sinema Akışı ———
     click('[data-go="gameselect"]');
     await waitFor(() => $('.screen-gameselect'), 2000, 'oyun seçimi sessiz sinema');
@@ -1018,15 +1069,15 @@ async function uiTests() {
     // Kart havuzunu görüntüle, ekle, sil
     click('[data-action="custom-cards"]');
     await waitFor(() => $('.screen-charadeseditor'), 2000, 'sessiz sinema kart yöneticisi');
-    ok($('[data-ce-count]').textContent.includes('450'), 'Sessiz Sinema kart yöneticisinde varsayılan 450 kelime listeleniyor');
+    ok($('[data-ce-count]').textContent.includes('900'), 'Sessiz Sinema kart yöneticisinde varsayılan 900 kelime listeleniyor');
     $('[data-ce-add="words"] input[name="word"]').value = 'TestSinemaKart';
     $('[data-ce-add="words"]').dispatchEvent(new W.Event('submit', { cancelable: true }));
     await waitFor(() => $('.word-item strong')?.textContent === 'TestSinemaKart', 2000, 'özel kelime eklendi');
-    ok(LS('charades.words').length === 451, 'Sessiz Sinema kelimesi eklendiğinde havuz 451 oluyor');
+    ok(LS('charades.words').length === 901, 'Sessiz Sinema kelimesi eklendiğinde havuz 901 oluyor');
     click('[data-ce-del]');
     await waitFor(() => $('.modal-overlay'), 2000, 'özel kelime silme onayı');
     await closeModal();
-    ok(LS('charades.words').length === 450, 'Sessiz Sinema kart yöneticisinden kart silinebiliyor');
+    ok(LS('charades.words').length === 900, 'Sessiz Sinema kart yöneticisinden kart silinebiliyor');
     click('[data-action="back"]');
     await waitFor(() => $('.screen-charadessetup'), 2000, 'kuruluma dönüş');
 

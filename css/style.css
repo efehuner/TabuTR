@@ -977,3 +977,16 @@ button.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
     grid-template-columns: 1fr;
   }
 }
+
+/* ——— Nasıl Oynanır? ——— */
+.howto-content { display: flex; flex-direction: column; gap: 12px; }
+.howto-card { display: flex; flex-direction: column; gap: 8px; }
+.howto-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 0.94rem; line-height: 1.48; color: var(--ink-2); }
+.howto-example {
+  padding: 11px 13px; border-radius: 12px;
+  background: #f8fafc; border: 1px solid var(--line);
+  font-size: 0.9rem; line-height: 1.5; color: var(--ink);
+}
+:root[data-theme="dark"] .howto-example {
+  background: #0f172a; border-color: var(--line); color: var(--ink);
+}

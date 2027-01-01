@@ -600,13 +600,23 @@ export function renderBombIntro(view, { game }) {
 
       <div class="bomb-seating">
         <div class="bomb-box-title">🪑 Sabit Oturma Sırası (Oyun Boyunca Değişmez)</div>
-        <div class="seat-chips">
-          ${game.circleOrder.map((s, idx) => `
-            <span class="seat-chip seat-${s.teamKey} ${idx === bomb.seatIndex ? 'seat-start' : ''}">
-              <b>${idx + 1}.</b> ${esc(s.player)}
-            </span>
-          `).join('<span class="seat-arrow" aria-hidden="true">→</span>')}
-        </div>
+        ${game.teams[0].players.length === game.teams[1].players.length
+          ? `<div class="seat-chips">
+              ${game.circleOrder.map((s, idx) => `
+                <span class="seat-chip seat-${s.teamKey} ${idx === bomb.seatIndex ? 'seat-start' : ''}">
+                  <b>${idx + 1}.</b> ${esc(s.player)}
+                </span>
+              `).join('<span class="seat-arrow" aria-hidden="true">→</span>')}
+            </div>`
+          : game.teams.map((t) => `
+            <div class="seat-chips" style="margin-top: 6px;">
+              <span class="small" style="opacity:0.85;min-width:68px;">${esc(t.name)}:</span>
+              ${t.seatOrder.map((p, idx) => `
+                <span class="seat-chip seat-${t.key} ${bomb.teamKey === t.key && idx === bomb.teamSeatIndex ? 'seat-start' : ''}">
+                  <b>${idx + 1}.</b> ${esc(p)}
+                </span>
+              `).join('<span class="seat-arrow" aria-hidden="true">→</span>')}
+            </div>`).join('')}
       </div>
 
       <div class="bomb-rules">

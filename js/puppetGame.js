@@ -118,30 +118,32 @@ export class PuppetGame {
       }
       team.narratorQueue = q;
     }
-    const narrator = team.narratorQueue.shift();
+
+    // Küresel en az kukla sayısına sahip tek oyuncu anlatıcı olursa kukla dağılımı bozulur;
+    // kuyrukta bunu önleyen bir aday varsa önce onu seçerek hem anlatıcı döngüsünü
+    // hem de kukla dengesini (fark <= 1) aynı anda garanti et.
+    const globalMinActor = Math.min(...team.players.map((p) => team.actorTurns[p] || 0));
+    const minActorHolders = team.players.filter((p) => (team.actorTurns[p] || 0) === globalMinActor);
+    let narratorIdx = 0;
+    if (minActorHolders.length === 1 && team.narratorQueue.length > 1 && team.narratorQueue[0] === minActorHolders[0]) {
+      const altIdx = team.narratorQueue.findIndex((p) => p !== minActorHolders[0]);
+      if (altIdx !== -1) narratorIdx = altIdx;
+    }
+    const [narrator] = team.narratorQueue.splice(narratorIdx, 1);
     team.lastNarrator = narrator;
 
-    if (team.actorQueue.length === 0) {
-      const q = shuffle(team.players, this.rng);
-      if (q.length > 1 && q[0] === team.lastActor) {
-        const j = 1 + Math.floor(this.rng() * (q.length - 1));
-        [q[0], q[j]] = [q[j], q[0]];
-      }
-      team.actorQueue = q;
-    }
-
-    let actor;
-    const actorIdx = team.actorQueue.findIndex((p) => p !== narrator);
-    if (actorIdx !== -1) {
-      [actor] = team.actorQueue.splice(actorIdx, 1);
-    } else {
-      const nextCycle = shuffle(team.players, this.rng);
-      const preferredIdx = nextCycle.findIndex((p) => p !== narrator && p !== team.lastActor);
-      const fallbackIdx = nextCycle.findIndex((p) => p !== narrator);
-      const chosenIdx = preferredIdx !== -1 ? preferredIdx : fallbackIdx;
-      [actor] = nextCycle.splice(chosenIdx, 1);
-      team.actorQueue.push(...nextCycle);
-    }
+    // Kukla (actor) seçimi: anlatıcı dışındaki oyuncular arasında en az kukla olmuş
+    // olanı seç (eşitlikte son kukla olmayan tercih edilir). 3v2 gibi dengesiz
+    // takımlarda da kimse üst üste tekrar etmez ve sayılar dengeli kalır.
+    const candidates = team.players.filter((p) => p !== narrator);
+    const minTurns = Math.min(...candidates.map((p) => team.actorTurns[p] || 0));
+    const leastUsed = candidates.filter((p) => (team.actorTurns[p] || 0) === minTurns);
+    const remainingNarrators = new Set(team.narratorQueue);
+    const urgent = leastUsed.filter((p) => remainingNarrators.has(p));
+    const preferred = urgent.length ? urgent : leastUsed;
+    const nonRepeat = preferred.filter((p) => p !== team.lastActor);
+    const pool = nonRepeat.length ? nonRepeat : preferred;
+    const actor = pool[Math.floor(this.rng() * pool.length)];
 
     team.lastActor = actor;
     team.narratorTurns[narrator] = (team.narratorTurns[narrator] || 0) + 1;
