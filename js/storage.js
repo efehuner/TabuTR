@@ -29,10 +29,14 @@ import {
   PUPPET_DIFFICULTIES,
   PUPPET_CATEGORIES,
   DEFAULT_PUPPET_SETTINGS,
+  TRAITOR_MAX_TRAITORS,
+  TRAITOR_ROUND_OPTIONS,
+  DEFAULT_TRAITOR_SETTINGS,
 } from './config.js';
 import { getBuiltInWords } from './data/defaultWords.js';
 import { getBuiltInCharadesWords, getBuiltInCharadesTasks, getBuiltInCharadesScenes } from './data/charadesData.js';
 import { getBuiltInPuppetCards } from './data/puppetData.js';
+import { getBuiltInTraitorSets, normalizeTraitorSet } from './data/traitorData.js';
 import { clamp, deepClone, uid } from './utils.js';
 
 const PREFIX = 'tabutr.';
@@ -60,6 +64,11 @@ const KEYS = {
   puppetSettings: 'puppet.settings',
   puppetCards: 'puppet.cards',
   puppetSeen: 'puppet.seen',
+  traitorPlayers: 'traitor.players',
+  traitorSettings: 'traitor.settings',
+  traitorCustomSets: 'traitor.custom.sets',
+  traitorSeenPairs: 'traitor.seen.pairs',
+  traitorActiveSession: 'traitor.session.active',
 };
 
 let memoryFallback = {};
@@ -552,4 +561,165 @@ export function getSeenPuppet() {
 
 export function saveSeenPuppet(ids) {
   return write(KEYS.puppetSeen, Array.isArray(ids) ? ids : []);
+}
+
+/* ═════════════ Aramızdaki Hain Depolama Yardımcıları ═════════════ */
+function sanitizeTraitorPlayers(list) {
+  if (!Array.isArray(list)) return [];
+  const usedIds = new Set();
+  const result = [];
+  for (const item of list) {
+    const rawName = typeof item === 'string'
+      ? item
+      : (item && typeof item === 'object' ? item.name : '');
+    const name = String(rawName ?? '').trim();
+    if (!name) continue;
+    let id = (item && typeof item === 'object' && item.id != null) ? String(item.id).trim() : '';
+    while (!id || usedIds.has(id)) {
+      id = uid('tp');
+    }
+    usedIds.add(id);
+    result.push({ id, name });
+  }
+  return result;
+}
+
+export function getTraitorPlayers() {
+  return sanitizeTraitorPlayers(read(KEYS.traitorPlayers, []));
+}
+
+export function saveTraitorPlayers(players) {
+  return write(KEYS.traitorPlayers, sanitizeTraitorPlayers(players));
+}
+
+function normalizeTraitorSettings(raw) {
+  const stored = raw && typeof raw === 'object' ? raw : {};
+  const merged = { ...DEFAULT_TRAITOR_SETTINGS, ...stored };
+
+  const rawSetIds = Array.isArray(merged.selectedSetIds)
+    ? [...new Set(merged.selectedSetIds.map((id) => String(id ?? '').trim()).filter(Boolean))]
+    : [];
+  const selectedSetIds = !rawSetIds.length || rawSetIds.includes('all') ? ['all'] : rawSetIds;
+
+  const traitorMode = merged.traitorMode === 'manual' ? 'manual' : 'random';
+  const rawTraitorCount = Number(merged.traitorCount);
+  const traitorCount = clamp(
+    Number.isFinite(rawTraitorCount) ? Math.round(rawTraitorCount) : DEFAULT_TRAITOR_SETTINGS.traitorCount,
+    1,
+    TRAITOR_MAX_TRAITORS,
+  );
+
+  const roundMode = merged.roundMode === 'manual' ? 'manual' : 'random';
+  const rawWordRounds = Number(merged.wordRounds);
+  const wordRounds = TRAITOR_ROUND_OPTIONS.includes(rawWordRounds)
+    ? rawWordRounds
+    : DEFAULT_TRAITOR_SETTINGS.wordRounds;
+  const secretMode = Boolean(merged.secretMode);
+
+  return {
+    selectedSetIds,
+    traitorMode,
+    traitorCount,
+    roundMode,
+    wordRounds,
+    secretMode,
+  };
+}
+
+export function getTraitorSettings() {
+  return normalizeTraitorSettings(read(KEYS.traitorSettings, {}));
+}
+
+export function saveTraitorSettings(settings) {
+  return write(KEYS.traitorSettings, normalizeTraitorSettings(settings));
+}
+
+function sanitizeCustomTraitorSets(sets) {
+  if (!Array.isArray(sets)) return [];
+  const usedIds = new Set();
+  const result = [];
+  for (let i = 0; i < sets.length; i++) {
+    const raw = sets[i];
+    if (!raw || typeof raw !== 'object') continue;
+    let id = raw.id != null ? String(raw.id).trim() : '';
+    while (!id || usedIds.has(id)) {
+      id = uid('trset');
+    }
+    const normalized = normalizeTraitorSet({
+      ...raw,
+      id,
+      isBuiltIn: false,
+    });
+    if (!normalized || !Array.isArray(normalized.pairs)) continue;
+    usedIds.add(normalized.id);
+    result.push({
+      ...normalized,
+      isBuiltIn: false,
+    });
+  }
+  return result;
+}
+
+export function getCustomTraitorSets() {
+  return sanitizeCustomTraitorSets(read(KEYS.traitorCustomSets, []));
+}
+
+export function saveCustomTraitorSets(sets) {
+  return write(KEYS.traitorCustomSets, sanitizeCustomTraitorSets(sets));
+}
+
+export function getTraitorWordSets() {
+  const builtIn = getBuiltInTraitorSets();
+  const builtInIds = new Set(builtIn.map((s) => s.id));
+  const custom = getCustomTraitorSets().filter((s) => !builtInIds.has(s.id));
+  return [...builtIn, ...custom];
+}
+
+export function getSeenTraitorPairs() {
+  const list = read(KEYS.traitorSeenPairs, []);
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.map((id) => String(id ?? '').trim()).filter(Boolean))];
+}
+
+export function markSeenTraitorPairs(pairIds) {
+  const incoming = Array.isArray(pairIds) ? pairIds : (pairIds != null ? [pairIds] : []);
+  const cleanIncoming = incoming.map((id) => String(id ?? '').trim()).filter(Boolean);
+  const merged = [...new Set([...getSeenTraitorPairs(), ...cleanIncoming])];
+  return write(KEYS.traitorSeenPairs, merged);
+}
+
+export function clearSeenTraitorPairs() {
+  return write(KEYS.traitorSeenPairs, []);
+}
+
+function sanitizeSessionForStorage(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return null;
+  if (!snapshot.sessionId || !snapshot.phase || !Array.isArray(snapshot.players)) return null;
+  const clone = deepClone(snapshot);
+  if (clone.reveal && typeof clone.reveal === 'object') {
+    clone.reveal.isRevealed = false;
+  }
+  if (clone.voteUI && typeof clone.voteUI === 'object') {
+    clone.voteUI.isBallotOpen = false;
+  }
+  return clone;
+}
+
+export function getActiveTraitorSession() {
+  const stored = read(KEYS.traitorActiveSession, null);
+  return sanitizeSessionForStorage(stored);
+}
+
+export function saveActiveTraitorSession(snapshot) {
+  const safe = sanitizeSessionForStorage(snapshot);
+  if (!safe) return clearActiveTraitorSession();
+  return write(KEYS.traitorActiveSession, safe);
+}
+
+export function clearActiveTraitorSession() {
+  try {
+    localStorage.removeItem(PREFIX + KEYS.traitorActiveSession);
+  } catch { /* yok say */ }
+  delete memoryFallback[KEYS.traitorActiveSession];
+  return true;
 }

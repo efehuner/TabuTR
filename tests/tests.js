@@ -2,11 +2,47 @@
 import { TabuGame, BombGame, MinWordsGame, PHASE } from '../js/game.js';
 import { CharadesGame } from '../js/charadesGame.js';
 import { PuppetGame } from '../js/puppetGame.js';
+import {
+  TraitorGame,
+  TRAITOR_PHASE,
+  TRAITOR_ROLE,
+  TRAITOR_OUTCOME,
+  minPlayersForTraitors,
+  maxTraitorsForPlayers,
+  validateTraitorSetup,
+  pickTraitorCount,
+  pickWordRounds,
+} from '../js/traitorGame.js';
 import { getBuiltInWords, BUILT_IN_COUNTS_BY_DIFFICULTY } from '../js/data/defaultWords.js';
 import { getBuiltInCharadesWords, getBuiltInCharadesTasks, getBuiltInCharadesScenes } from '../js/data/charadesData.js';
 import { getBuiltInPuppetCards } from '../js/data/puppetData.js';
+import {
+  TRAITOR_DATA_SCHEMA_VERSION,
+  getBuiltInTraitorSets,
+  normalizeTraitorPair,
+  normalizeTraitorSet,
+  getPairsForSelectedSets,
+} from '../js/data/traitorData.js';
 import { parseBulkText, parseImportJSON } from '../js/bulkParser.js';
-import { getCustomSets, createCustomSet, updateCustomSet, deleteCustomSet } from '../js/storage.js';
+import {
+  getCustomSets,
+  createCustomSet,
+  updateCustomSet,
+  deleteCustomSet,
+  getTraitorPlayers,
+  saveTraitorPlayers,
+  getTraitorSettings,
+  saveTraitorSettings,
+  getCustomTraitorSets,
+  saveCustomTraitorSets,
+  getTraitorWordSets,
+  getSeenTraitorPairs,
+  markSeenTraitorPairs,
+  clearSeenTraitorPairs,
+  getActiveTraitorSession,
+  saveActiveTraitorSession,
+  clearActiveTraitorSession,
+} from '../js/storage.js';
 import { encodeSetToCode, decodeSetFromCode, formatShareMessage, buildShareUrl } from '../js/share.js';
 
 const out = document.getElementById('results');
@@ -595,6 +631,641 @@ function puppetUnitTests() {
   ok(pg3.canPass() && pg3.unlimitedPasses === true, 'Kukla sınırsız pas modunda pas hakkı hiç bitmez');
 }
 
+function traitorUnitTests() {
+  // 1. Veri seti & şema doğrulaması
+  ok(TRAITOR_DATA_SCHEMA_VERSION === 1, 'Aramızdaki Hain veri şeması sürümü 1');
+  const sets = getBuiltInTraitorSets();
+  const allPairs = getPairsForSelectedSets(sets, ['all']);
+  ok(sets.length === 8 && allPairs.length >= 200, `Aramızdaki Hain veri seti 8 tematik set ve ${allPairs.length} çift içeriyor`);
+
+  const starterPairs = [
+    ['Kedi', 'Kaplan'],
+    ['Deniz', 'Okyanus'],
+    ['Kahve', 'Çay'],
+    ['Uçak', 'Helikopter'],
+    ['Doktor', 'Hemşire'],
+    ['Elma', 'Armut'],
+    ['Futbol', 'Basketbol'],
+  ];
+  const allStarterPresent = starterPairs.every(([n, t]) =>
+    allPairs.some((p) => p.normal === n && p.traitor === t),
+  );
+  ok(allStarterPresent, '7 başlangıç kelime çiftinin tamamı eksiksiz mevcut');
+
+  const pairKeys = allPairs.map((p) => `${p.normal.toLocaleLowerCase('tr-TR')}|${p.traitor.toLocaleLowerCase('tr-TR')}`);
+  ok(
+    new Set(pairKeys).size === allPairs.length &&
+    allPairs.every((p) => p.id && p.normal && p.traitor && p.normal.toLocaleLowerCase('tr-TR') !== p.traitor.toLocaleLowerCase('tr-TR')),
+    'Aramızdaki Hain kelime çiftlerinde tekrar veya kendine eşit çift yok',
+  );
+
+  // Genişletilebilir şema yardımcıları
+  const customSet = normalizeTraitorSet({
+    id: 'ozel-set',
+    name: 'Özel Test Seti',
+    pairs: [['Çiçek', 'Ağaç'], { id: 'p2', normal: 'Gündüz', traitor: 'Gece' }, ['Aynı', 'aynı']],
+  });
+  ok(
+    customSet && customSet.pairs.length === 2 && normalizeTraitorPair(['X', 'X']) === null,
+    'normalizeTraitorSet ve normalizeTraitorPair geçersiz çiftleri ayıklıyor',
+  );
+  const singleSetPairs = getPairsForSelectedSets(sets, [sets[0].id]);
+  ok(singleSetPairs.length === sets[0].pairs.length, 'getPairsForSelectedSets yalnızca seçili setin çiftlerini döndürüyor');
+
+  // Yardımcı: belirli isimlerle ve deterministik kurulumla oyun yaratıp konuşma sonuna kadar ilerletir
+  const makePlayers = (names) => names.map((name, i) => ({ id: `p${i + 1}`, name }));
+  const completeRevealAndSpeaking = (g) => {
+    const pub0 = g.getPublicState();
+    const n = pub0.players.length;
+    for (let i = 0; i < n; i++) {
+      g.openReveal();
+      g.confirmRevealAndNext();
+    }
+    const totalSpeeches = g.getSpeakingState().totalSpeeches;
+    for (let i = 0; i < totalSpeeches; i++) {
+      g.advanceSpeaker();
+    }
+  };
+  const castVotesInOrder = (g, targetByVoterId) => {
+    for (const p of g.getPublicState().players) {
+      g.castVote(p.id, targetByVoterId[p.id]);
+    }
+  };
+
+  // Senaryo 1: 3 oyuncu, 1 hain + doğrulama kuralları
+  ok(
+    minPlayersForTraitors(1) === 3 && minPlayersForTraitors(2) === 5 && minPlayersForTraitors(3) === 7,
+    'Minimum oyuncu hesaplaması doğru (1->3, 2->5, 3->7)',
+  );
+  ok(
+    maxTraitorsForPlayers(2) === 0 && maxTraitorsForPlayers(3) === 1 && maxTraitorsForPlayers(4) === 1 &&
+    maxTraitorsForPlayers(5) === 2 && maxTraitorsForPlayers(6) === 2 && maxTraitorsForPlayers(7) === 3 && maxTraitorsForPlayers(8) === 3,
+    'Maksimum hain sayısı tüm oyuncu sayıları için doğru',
+  );
+  const vLow = validateTraitorSetup({ players: makePlayers(['A', 'B']), pairs: allPairs });
+  const v3p2t = validateTraitorSetup({ players: makePlayers(['A', 'B', 'C']), traitorMode: 'manual', traitorCount: 2, pairs: allPairs });
+  const v3p3t = validateTraitorSetup({ players: makePlayers(['A', 'B', 'C']), traitorMode: 'manual', traitorCount: 3, pairs: allPairs });
+  ok(!vLow.ok && vLow.error.includes('en az 3'), '3 oyuncudan az iken kurulum Türkçe uyarıyla reddediliyor');
+  ok(!v3p2t.ok && v3p2t.error.includes('en az 5') && !v3p3t.ok && v3p3t.error.includes('en az 7'), '3 oyuncuda manuel 2 veya 3 hain seçimi engelleniyor');
+
+  const g3 = new TraitorGame({
+    players: makePlayers(['Ali', 'Veli', 'Ayşe']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  let g3Traitors = 0;
+  let g3Innocents = 0;
+  for (let i = 0; i < 3; i++) {
+    const b = g3.openReveal();
+    if (b.role === TRAITOR_ROLE.TRAITOR) {
+      g3Traitors++;
+      ok(b.fellowTraitors.length === 0, 'Tek hainli oyunda hainin başka hain arkadaşı yok');
+    } else {
+      g3Innocents++;
+    }
+    g3.confirmRevealAndNext();
+  }
+  ok(g3Traitors === 1 && g3Innocents === 2, 'Senaryo 1: 3 oyuncu, 1 hain doğru atanıyor');
+
+  // Senaryo 2: 5 oyuncu, 2 hain + Senaryo 15 & 16 (Hainler birbirini görür, masumlar görmez)
+  const g5 = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C', 'D', 'E']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 2,
+    roundMode: 'manual',
+    wordRounds: 2,
+  });
+  const g5Briefings = [];
+  for (let i = 0; i < 5; i++) {
+    g5Briefings.push(g5.openReveal());
+    g5.confirmRevealAndNext();
+  }
+  const g5TraitorBriefs = g5Briefings.filter((b) => b.role === TRAITOR_ROLE.TRAITOR);
+  const g5InnocentBriefs = g5Briefings.filter((b) => b.role === TRAITOR_ROLE.INNOCENT);
+  ok(g5TraitorBriefs.length === 2 && g5InnocentBriefs.length === 3, 'Senaryo 2: 5 oyuncu, 2 hain ve 3 masum doğru atanıyor');
+  ok(
+    g5TraitorBriefs.every((tb) => {
+      const otherIds = g5TraitorBriefs.filter((x) => x.player.id !== tb.player.id).map((x) => x.player.id);
+      return tb.fellowTraitors.length === 1 && tb.fellowTraitors[0].id === otherIds[0];
+    }),
+    'Senaryo 15: Hainler diğer hainleri eksiksiz ve doğru görüyor',
+  );
+  ok(
+    g5InnocentBriefs.every((ib) => Array.isArray(ib.fellowTraitors) && ib.fellowTraitors.length === 0),
+    'Senaryo 16: Masumlar hain kimliklerini asla görmüyor',
+  );
+  ok(
+    new Set(g5InnocentBriefs.map((b) => b.word)).size === 1 &&
+    new Set(g5TraitorBriefs.map((b) => b.word)).size === 1 &&
+    g5InnocentBriefs[0].word !== g5TraitorBriefs[0].word,
+    'Masumlar ortak normal kelimeyi, hainler ortak hain kelimesini alıyor',
+  );
+
+  // Senaryo 3: 8 oyuncu, 3 hain (her hain diğer 2 haini görür)
+  const g8 = new TraitorGame({
+    players: makePlayers(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 3,
+    roundMode: 'manual',
+    wordRounds: 3,
+  });
+  const g8Briefs = [];
+  for (let i = 0; i < 8; i++) {
+    g8Briefs.push(g8.openReveal());
+    g8.confirmRevealAndNext();
+  }
+  const g8T = g8Briefs.filter((b) => b.role === TRAITOR_ROLE.TRAITOR);
+  ok(
+    g8T.length === 3 &&
+    g8T.every((tb) => tb.fellowTraitors.length === 2 && !tb.fellowTraitors.some((f) => f.id === tb.player.id)) &&
+    g8.getSpeakingState().totalSpeeches === 24,
+    'Senaryo 3: 8 oyuncu, 3 hain doğru atanıyor, her hain diğer 2 haini görüyor ve 3 tur = 24 konuşma',
+  );
+
+  // Senaryo 4: Rastgele hain sayısı seçimi (3p -> hep 1, 5p -> 1..2, 8p -> 1..3)
+  const rand3 = new Set();
+  const rand5 = new Set();
+  const rand8 = new Set();
+  for (let i = 0; i < 120; i++) {
+    rand3.add(pickTraitorCount({ playerCount: 3, traitorMode: 'random' }));
+    rand5.add(pickTraitorCount({ playerCount: 5, traitorMode: 'random' }));
+    rand8.add(pickTraitorCount({ playerCount: 8, traitorMode: 'random' }));
+  }
+  ok(
+    rand3.size === 1 && rand3.has(1) &&
+    rand5.has(1) && rand5.has(2) && rand5.size === 2 &&
+    rand8.has(1) && rand8.has(2) && rand8.has(3) && rand8.size === 3,
+    'Senaryo 4: Rastgele hain sayısı (3p: sadece 1, 5p: 1-2, 8p: 1-3) doğru çalışıyor',
+  );
+
+  // Senaryo 5: Rastgele kelime tur sayısı (1-3)
+  const randRounds = new Set();
+  for (let i = 0; i < 120; i++) {
+    randRounds.add(pickWordRounds({ roundMode: 'random' }));
+  }
+  ok(
+    randRounds.size === 3 && randRounds.has(1) && randRounds.has(2) && randRounds.has(3),
+    'Senaryo 5: Rastgele kelime tur sayısı 1, 2 ve 3 değerlerini üretiyor',
+  );
+
+  // Aynı isimli oyuncular (duplicate names) + sıra koruma
+  const gDup = new TraitorGame({
+    players: [{ name: 'Ali' }, { name: 'Ali' }, { name: 'Ayşe' }, { name: 'Ali' }],
+    pairs: allPairs,
+    traitorMode: 'random',
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const dupPub = gDup.getPublicState();
+  ok(
+    dupPub.players.length === 4 &&
+    new Set(dupPub.players.map((p) => p.id)).size === 4 &&
+    dupPub.players.map((p) => p.name).join(',') === 'Ali,Ali,Ayşe,Ali',
+    'Aynı isimli oyuncular benzersiz ID ile kabul ediliyor ve giriş sırası korunuyor',
+  );
+  // Gizlilik kontrolü (getPublicState hiçbir gizli alan sızdırmamalı)
+  ok(
+    dupPub.knownTraitorCount === null &&
+    dupPub.actualTraitorCount === null &&
+    dupPub.result === null &&
+    !('roles' in dupPub) &&
+    !('wordData' in dupPub),
+    'Senaryo 17 (motor): getPublicState oyun bitmeden rol, kelime ve rastgele hain sayısını sızdırmıyor',
+  );
+
+  // Senaryo 6: 1. oylamada hain elenirse Masumlar kazanır
+  const g6 = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C', 'D']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const g6Briefs = [];
+  for (let i = 0; i < 4; i++) { g6Briefs.push(g6.openReveal()); g6.confirmRevealAndNext(); }
+  for (let i = 0; i < 4; i++) g6.advanceSpeaker();
+  const traitor6 = g6Briefs.find((b) => b.role === TRAITOR_ROLE.TRAITOR).player.id;
+  const inn6 = g6Briefs.filter((b) => b.role === TRAITOR_ROLE.INNOCENT).map((b) => b.player.id);
+
+  // Kendine oy ve çift oy / sıra dışı oy reddi testleri
+  const ballot6 = g6.openBallot();
+  ok(!ballot6.candidates.some((c) => c.id === ballot6.voter.id), 'Oy pusulasında seçmenin kendisi listelenmiyor');
+  let selfThrew = false;
+  try { g6.castVote(ballot6.voter.id, ballot6.voter.id); } catch { selfThrew = true; }
+  ok(selfThrew, 'Kendi kendine oy verme kesinlikle engelleniyor');
+  let wrongVoterThrew = false;
+  try { g6.castVote(g6.getPublicState().players[1].id, g6.getPublicState().players[0].id); } catch { wrongVoterThrew = true; }
+  ok(wrongVoterThrew, 'Sırası olmayan oyuncunun oy vermesi engelleniyor');
+
+  const votes6 = {};
+  for (const id of inn6) votes6[id] = traitor6;
+  votes6[traitor6] = inn6[0];
+  const firstVoter6 = g6.getPublicState().players[0].id;
+  g6.castVote(firstVoter6, votes6[firstVoter6]);
+  let doubleVoteThrew = false;
+  try { g6.castVote(firstVoter6, votes6[firstVoter6]); } catch { doubleVoteThrew = true; }
+  ok(doubleVoteThrew, 'Aynı turda ikinci kez oy kullanma engelleniyor');
+  for (const p of g6.getPublicState().players.slice(1)) g6.castVote(p.id, votes6[p.id]);
+
+  const res6 = g6.getResult();
+  ok(
+    g6.phase === TRAITOR_PHASE.FINISHED &&
+    res6.outcome === TRAITOR_OUTCOME.INNOCENTS_WIN &&
+    res6.eliminated.length === 1 &&
+    res6.eliminated[0].id === traitor6 &&
+    res6.round2 === null,
+    'Senaryo 6: 1. oylamada hain elenince Masumlar kazanıyor',
+  );
+
+  // Senaryo 7: 1. oylamada masum elenirse Hainler kazanır
+  const g7 = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C', 'D']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const g7Briefs = [];
+  for (let i = 0; i < 4; i++) { g7Briefs.push(g7.openReveal()); g7.confirmRevealAndNext(); }
+  for (let i = 0; i < 4; i++) g7.advanceSpeaker();
+  const traitor7 = g7Briefs.find((b) => b.role === TRAITOR_ROLE.TRAITOR).player.id;
+  const inn7 = g7Briefs.filter((b) => b.role === TRAITOR_ROLE.INNOCENT).map((b) => b.player.id);
+  const targetInn7 = inn7[0];
+  const votes7 = { [traitor7]: targetInn7, [inn7[1]]: targetInn7, [inn7[2]]: targetInn7, [targetInn7]: traitor7 };
+  castVotesInOrder(g7, votes7);
+  const res7 = g7.getResult();
+  ok(
+    res7 && res7.outcome === TRAITOR_OUTCOME.TRAITORS_WIN && res7.eliminated.length === 1 && res7.eliminated[0].id === targetInn7,
+    'Senaryo 7: 1. oylamada masum elenince Hainler kazanıyor',
+  );
+
+  // Senaryo 8: 1. oylamada eşitlik -> 2. oylama yalnızca eşit adaylar arasında, sıfırdan oylarla
+  const g8Tie = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C', 'D']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const g8TieBriefs = [];
+  for (let i = 0; i < 4; i++) { g8TieBriefs.push(g8Tie.openReveal()); g8Tie.confirmRevealAndNext(); }
+  for (let i = 0; i < 4; i++) g8Tie.advanceSpeaker();
+  const t8 = g8TieBriefs.find((b) => b.role === TRAITOR_ROLE.TRAITOR).player.id;
+  const i8 = g8TieBriefs.filter((b) => b.role === TRAITOR_ROLE.INNOCENT).map((b) => b.player.id);
+  // R1: t8 -> 2 oy, i8[0] -> 2 oy (eşitlik!)
+  castVotesInOrder(g8Tie, { [t8]: i8[0], [i8[0]]: t8, [i8[1]]: t8, [i8[2]]: i8[0] });
+  ok(
+    g8Tie.phase === TRAITOR_PHASE.TIE_NOTICE &&
+    g8Tie.getPublicState().voting.round1TopIds.length === 2,
+    'Senaryo 8a: 1. oylamada eşitlik çıkınca TIE_NOTICE aşamasına geçiliyor',
+  );
+  g8Tie.proceedToSecondVote();
+  const pubR2 = g8Tie.getPublicState();
+  ok(
+    pubR2.phase === TRAITOR_PHASE.VOTING_2 &&
+    pubR2.voting.candidateIds.length === 2 &&
+    pubR2.voting.candidateIds.includes(t8) &&
+    pubR2.voting.candidateIds.includes(i8[0]),
+    'Senaryo 8b: 2. oylama yalnızca eşit kalan adayları içeriyor',
+  );
+  // Aday olmayan oyuncuya oy reddedilmeli
+  let nonCandThrew = false;
+  try { g8Tie.castVote(pubR2.players[0].id, i8[1]); } catch { nonCandThrew = true; }
+  ok(nonCandThrew, '2. oylamada eşit kalmayan oyuncuya oy verilemiyor');
+  // R2: t8 -> 3 oy, i8[0] -> 1 oy (1. tur oyları taşınmamalı: toplam 3+1=4, 5+3 değil!)
+  castVotesInOrder(g8Tie, { [t8]: i8[0], [i8[0]]: t8, [i8[1]]: t8, [i8[2]]: t8 });
+  const res8 = g8Tie.getResult();
+  const r2Sum = res8.round2.tally.reduce((s, r) => s + r.votes, 0);
+  ok(
+    res8.outcome === TRAITOR_OUTCOME.INNOCENTS_WIN &&
+    r2Sum === 4 &&
+    res8.round2.tally.find((r) => r.id === t8).votes === 3 &&
+    res8.round2.tally.find((r) => r.id === i8[0]).votes === 1,
+    'Senaryo 8c: 2. oylamada oylar sıfırdan sayılıyor (1. tur oyları taşınmıyor) ve kazanan doğru belirleniyor',
+  );
+
+  // Senaryo 9: 2. oylama eşitliği - eşitlerin TAMAMI HAİN -> Masumlar kazanır
+  const g9 = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C', 'D', 'E', 'F']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 2,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const b9 = [];
+  for (let i = 0; i < 6; i++) { b9.push(g9.openReveal()); g9.confirmRevealAndNext(); }
+  for (let i = 0; i < 6; i++) g9.advanceSpeaker();
+  const t9 = b9.filter((b) => b.role === TRAITOR_ROLE.TRAITOR).map((b) => b.player.id);
+  const i9 = b9.filter((b) => b.role === TRAITOR_ROLE.INNOCENT).map((b) => b.player.id);
+  const allTraitorsTieVotes = { [t9[0]]: t9[1], [t9[1]]: t9[0], [i9[0]]: t9[0], [i9[1]]: t9[0], [i9[2]]: t9[1], [i9[3]]: t9[1] };
+  castVotesInOrder(g9, allTraitorsTieVotes);
+  g9.proceedToSecondVote();
+  castVotesInOrder(g9, allTraitorsTieVotes);
+  const res9 = g9.getResult();
+  ok(
+    res9.outcome === TRAITOR_OUTCOME.INNOCENTS_WIN &&
+    res9.eliminated.length === 2 &&
+    res9.eliminated.every((e) => e.role === TRAITOR_ROLE.TRAITOR),
+    'Senaryo 9: 2. oylamada eşit kalanların tamamı hainse tümü elenir ve Masumlar kazanır',
+  );
+
+  // Senaryo 10: 2. oylama eşitliği - eşitlerin TAMAMI MASUM -> Hainler kazanır
+  const g10 = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C', 'D']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const b10 = [];
+  for (let i = 0; i < 4; i++) { b10.push(g10.openReveal()); g10.confirmRevealAndNext(); }
+  for (let i = 0; i < 4; i++) g10.advanceSpeaker();
+  const t10 = b10.find((b) => b.role === TRAITOR_ROLE.TRAITOR).player.id;
+  const i10 = b10.filter((b) => b.role === TRAITOR_ROLE.INNOCENT).map((b) => b.player.id);
+  const allInnTieVotes = { [t10]: i10[0], [i10[2]]: i10[1], [i10[0]]: i10[1], [i10[1]]: i10[0] };
+  castVotesInOrder(g10, allInnTieVotes);
+  g10.proceedToSecondVote();
+  castVotesInOrder(g10, allInnTieVotes);
+  const res10 = g10.getResult();
+  ok(
+    res10.outcome === TRAITOR_OUTCOME.TRAITORS_WIN &&
+    res10.eliminated.length === 2 &&
+    res10.eliminated.every((e) => e.role === TRAITOR_ROLE.INNOCENT),
+    'Senaryo 10: 2. oylamada eşit kalanların tamamı masumsa tümü elenir ve Hainler kazanır',
+  );
+
+  // Senaryo 11: 2. oylama eşitliği - eşitlerde hem hain hem masum -> Berabere (kimse elenmez)
+  const g11 = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C', 'D']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const b11 = [];
+  for (let i = 0; i < 4; i++) { b11.push(g11.openReveal()); g11.confirmRevealAndNext(); }
+  for (let i = 0; i < 4; i++) g11.advanceSpeaker();
+  const t11 = b11.find((b) => b.role === TRAITOR_ROLE.TRAITOR).player.id;
+  const i11 = b11.filter((b) => b.role === TRAITOR_ROLE.INNOCENT).map((b) => b.player.id);
+  const mixedTieVotes = { [t11]: i11[0], [i11[0]]: t11, [i11[1]]: t11, [i11[2]]: i11[0] };
+  castVotesInOrder(g11, mixedTieVotes);
+  g11.proceedToSecondVote();
+  castVotesInOrder(g11, mixedTieVotes);
+  const res11 = g11.getResult();
+  ok(
+    res11.outcome === TRAITOR_OUTCOME.DRAW && res11.eliminated.length === 0,
+    'Senaryo 11: 2. oylamada eşit kalanlar karışık (hain+masum) ise kimse elenmez ve oyun Berabere biter',
+  );
+
+  // Senaryo 12: 3 veya daha fazla oyuncu eşit oyda (hem 3'lü tüm hain, hem 3'lü tüm masum, hem 3'lü karışık)
+  // 12a: 9 oyunculu oyunda 3 hain 3'er oyla eşit -> Masumlar kazanır (3 hain elenir)
+  const g12a = new TraitorGame({
+    players: makePlayers(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 3,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const b12a = [];
+  for (let i = 0; i < 9; i++) { b12a.push(g12a.openReveal()); g12a.confirmRevealAndNext(); }
+  for (let i = 0; i < 9; i++) g12a.advanceSpeaker();
+  const t12a = b12a.filter((b) => b.role === TRAITOR_ROLE.TRAITOR).map((b) => b.player.id);
+  const i12a = b12a.filter((b) => b.role === TRAITOR_ROLE.INNOCENT).map((b) => b.player.id);
+  const v12a = {
+    [t12a[0]]: t12a[1], [t12a[1]]: t12a[2], [t12a[2]]: t12a[0],
+    [i12a[0]]: t12a[0], [i12a[1]]: t12a[0],
+    [i12a[2]]: t12a[1], [i12a[3]]: t12a[1],
+    [i12a[4]]: t12a[2], [i12a[5]]: t12a[2],
+  };
+  castVotesInOrder(g12a, v12a);
+  ok(g12a.phase === TRAITOR_PHASE.TIE_NOTICE && g12a.getPublicState().voting.round1TopIds.length === 3, 'Senaryo 12a: 3 oyunculu 1. tur eşitliği tespit edildi');
+  g12a.proceedToSecondVote();
+  castVotesInOrder(g12a, v12a);
+  const res12a = g12a.getResult();
+  ok(
+    res12a.outcome === TRAITOR_OUTCOME.INNOCENTS_WIN && res12a.eliminated.length === 3,
+    'Senaryo 12b: 3 eşit adayın tamamı hainse 3’ü de elenir ve Masumlar kazanır',
+  );
+
+  // 12c: 3 oyunculu oyunda 3-yönlü karışık eşitlik (1 hain + 2 masum, her biri 1 oy) -> Berabere
+  const g12b = new TraitorGame({
+    players: makePlayers(['X', 'Y', 'Z']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  completeRevealAndSpeaking(g12b);
+  const p12b = g12b.getPublicState().players;
+  const v12b = { [p12b[0].id]: p12b[1].id, [p12b[1].id]: p12b[2].id, [p12b[2].id]: p12b[0].id };
+  castVotesInOrder(g12b, v12b);
+  g12b.proceedToSecondVote();
+  castVotesInOrder(g12b, v12b);
+  const res12b = g12b.getResult();
+  ok(
+    res12b.outcome === TRAITOR_OUTCOME.DRAW && res12b.eliminated.length === 0 && res12b.round2.topIds.length === 3,
+    'Senaryo 12c: 3-yönlü karışık (hain+masum) 2. tur eşitliği Berabere ve 0 elenen ile biter',
+  );
+
+  // 12d: 6 oyunculu oyunda 3 masum 2'şer oyla eşit -> Hainler kazanır (3 masum elenir)
+  const g12c = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C', 'D', 'E', 'F']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const b12c = [];
+  for (let i = 0; i < 6; i++) { b12c.push(g12c.openReveal()); g12c.confirmRevealAndNext(); }
+  for (let i = 0; i < 6; i++) g12c.advanceSpeaker();
+  const t12c = b12c.find((b) => b.role === TRAITOR_ROLE.TRAITOR).player.id;
+  const i12c = b12c.filter((b) => b.role === TRAITOR_ROLE.INNOCENT).map((b) => b.player.id);
+  // i12c[0], i12c[1], i12c[2] her biri 2 oy alsın
+  const v12c = {
+    [t12c]: i12c[0],
+    [i12c[3]]: i12c[1],
+    [i12c[4]]: i12c[2],
+    [i12c[0]]: i12c[1],
+    [i12c[1]]: i12c[2],
+    [i12c[2]]: i12c[0],
+  };
+  castVotesInOrder(g12c, v12c);
+  g12c.proceedToSecondVote();
+  castVotesInOrder(g12c, v12c);
+  const res12c = g12c.getResult();
+  ok(
+    res12c.outcome === TRAITOR_OUTCOME.TRAITORS_WIN && res12c.eliminated.length === 3 &&
+    res12c.eliminated.every((e) => e.role === TRAITOR_ROLE.INNOCENT),
+    'Senaryo 12d: 3 eşit adayın tamamı masumsa 3’ü de elenir ve Hainler kazanır',
+  );
+
+  // Senaryo 13: Yeniden oyna (yeni sessionId, yeni roller, önceki kelime çifti tekrar edilmez)
+  const usedPair1 = g6.getUsedPairId();
+  const gReplay = new TraitorGame({
+    players: g6.getPublicState().players,
+    pairs: allPairs,
+    seenPairIds: [usedPair1],
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 2,
+  });
+  ok(
+    gReplay.sessionId !== g6.sessionId && gReplay.getUsedPairId() !== usedPair1,
+    'Senaryo 13 (motor): Yeniden oyna taze sessionId üretiyor ve önceki kelime çiftini tekrar etmiyor',
+  );
+
+  // Senaryo 17 (persist/restore): toJSON / fromJSON açık kart ve pusulayı her zaman gizli (handoff) olarak geri yükler
+  const gRef = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  gRef.openReveal(); // şu an bellek içinde açık!
+  const snap = gRef.toJSON();
+  ok(snap.reveal.isRevealed === false && snap.voteUI.isBallotOpen === false, 'toJSON açık gizli kartı asla açık kaydetmiyor');
+  const restored = TraitorGame.fromJSON({ ...snap, reveal: { ...snap.reveal, isRevealed: true }, voteUI: { isBallotOpen: true } });
+  const restoredPub = restored.getPublicState();
+  ok(
+    restoredPub.reveal.isRevealed === false &&
+    restoredPub.voting.isBallotOpen === false &&
+    restoredPub.sessionId === gRef.sessionId,
+    'Senaryo 17 (restore): fromJSON her zaman gizli devir (handoff) durumunda geri yükler',
+  );
+
+  // Storage yardımcıları izolasyon testi
+  const backup = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k.startsWith('tabutr.')) backup[k] = localStorage.getItem(k);
+  }
+  Object.keys(backup).forEach((k) => localStorage.removeItem(k));
+  try {
+    saveTraitorPlayers([{ name: 'Mert' }, { name: 'Mert' }, { name: 'Selin' }]);
+    const savedPlayers = getTraitorPlayers();
+    ok(
+      savedPlayers.length === 3 &&
+      savedPlayers[0].name === 'Mert' && savedPlayers[1].name === 'Mert' &&
+      savedPlayers[0].id !== savedPlayers[1].id,
+      'Depolama aynı isimli oyuncuları sıra koruyarak benzersiz ID ile saklıyor',
+    );
+    saveTraitorSettings({ selectedSetIds: ['hayvanlar-doga'], traitorMode: 'manual', traitorCount: 2, roundMode: 'manual', wordRounds: 3 });
+    const ts = getTraitorSettings();
+    ok(
+      ts.selectedSetIds[0] === 'hayvanlar-doga' && ts.traitorMode === 'manual' && ts.traitorCount === 2 && ts.wordRounds === 3,
+      'Aramızdaki Hain ayarları kalıcı olarak kaydedilip okunabiliyor',
+    );
+    saveCustomTraitorSets([{ id: 'my-set', name: 'Benim Setim', pairs: [['Ay', 'Güneş']] }]);
+    ok(getCustomTraitorSets().length === 1 && getTraitorWordSets().length === 9, 'Özel Hain kelime seti mevcut setlerle birleşiyor');
+    markSeenTraitorPairs(['pair-a', 'pair-b']);
+    ok(getSeenTraitorPairs().length === 2, 'Görülen kelime çiftleri kaydediliyor');
+    clearSeenTraitorPairs();
+    ok(getSeenTraitorPairs().length === 0, 'Görülen kelime çiftleri temizlenebiliyor');
+    saveActiveTraitorSession({ ...snap, reveal: { currentPlayerIndex: 0, isRevealed: true }, voteUI: { isBallotOpen: true } });
+    const loadedSess = getActiveTraitorSession();
+    ok(loadedSess && loadedSess.reveal.isRevealed === false && loadedSess.voteUI.isBallotOpen === false, 'Aktif oturum depolamada her zaman gizli devir halinde tutuluyor');
+    clearActiveTraitorSession();
+    ok(getActiveTraitorSession() === null, 'Aktif oturum temizlenebiliyor');
+
+    // Gizli Mod (secretMode) varsayılan false & kalıcılık kontrolü
+    localStorage.removeItem('tabutr.traitor.settings');
+    ok(getTraitorSettings().secretMode === false, 'Gizli Mod (secretMode) varsayılan olarak false');
+    saveTraitorSettings({ ...getTraitorSettings(), secretMode: true });
+    ok(getTraitorSettings().secretMode === true, 'Gizli Mod (secretMode: true) depolamada kalıcı saklanıyor');
+  } finally {
+    Object.keys(localStorage).filter((k) => k.startsWith('tabutr.')).forEach((k) => localStorage.removeItem(k));
+    Object.entries(backup).forEach(([k, v]) => localStorage.setItem(k, v));
+  }
+
+  // Gizli Mod (secretMode: true) oyun motoru testleri
+  const gSecret = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C', 'D', 'E']),
+    pairs: allPairs,
+    traitorMode: 'manual',
+    traitorCount: 2,
+    roundMode: 'manual',
+    wordRounds: 1,
+    secretMode: true,
+  });
+  ok(gSecret.getPublicState().secretMode === true, 'Gizli Mod getPublicState içinde secretMode: true olarak görünür');
+  const sBriefs = [];
+  for (let i = 0; i < 5; i++) {
+    sBriefs.push(gSecret.openReveal());
+    gSecret.confirmRevealAndNext();
+  }
+  const sSnapMid = gSecret.toJSON();
+  const sTraitorIds = sSnapMid.players.filter((p) => sSnapMid.roles[p.id] === TRAITOR_ROLE.TRAITOR).map((p) => p.id);
+  const sInnIds = sSnapMid.players.filter((p) => sSnapMid.roles[p.id] === TRAITOR_ROLE.INNOCENT).map((p) => p.id);
+  const sTraitorWords = sBriefs.filter((b) => sTraitorIds.includes(b.player.id)).map((b) => b.word);
+  const sInnWords = sBriefs.filter((b) => sInnIds.includes(b.player.id)).map((b) => b.word);
+  ok(
+    sBriefs.every((b) => b.secretMode === true && b.role === null && Array.isArray(b.fellowTraitors) && b.fellowTraitors.length === 0),
+    'Gizli Mod: openReveal hem masumlara hem hainlere role: null ve boş fellowTraitors döndürür',
+  );
+  ok(
+    sTraitorIds.length === 2 &&
+    new Set(sTraitorWords).size === 1 &&
+    new Set(sInnWords).size === 1 &&
+    sTraitorWords[0] === sSnapMid.wordData.traitorWord &&
+    sInnWords[0] === sSnapMid.wordData.normalWord &&
+    sTraitorWords[0] !== sInnWords[0],
+    'Gizli Mod: roller gizlenirken normal ve hain kelimeleri oyunculara doğru dağıtılır',
+  );
+
+  // toJSON / fromJSON secretMode: true korur ve reveal/ballot kapalı tutar
+  const sRestored = TraitorGame.fromJSON({
+    ...sSnapMid,
+    reveal: { ...sSnapMid.reveal, isRevealed: true },
+    voteUI: { isBallotOpen: true },
+  });
+  ok(
+    sRestored.getPublicState().secretMode === true &&
+    sRestored.getPublicState().reveal.isRevealed === false &&
+    sRestored.getPublicState().voting.isBallotOpen === false,
+    'Gizli Mod: toJSON/fromJSON secretMode: true değerini korur ve kart/pusulayı kapalı yükler',
+  );
+
+  // Gizli Modda hainler birbirini oylayıp eleyebilir -> Masumlar kazanır!
+  for (let i = 0; i < 5; i++) gSecret.advanceSpeaker();
+  const targetTraitor = sTraitorIds[0];
+  const otherTraitor = sTraitorIds[1];
+  const secretVotes = {
+    [otherTraitor]: targetTraitor, // hain kendi hain arkadaşına oy veriyor!
+    [sInnIds[0]]: targetTraitor,
+    [sInnIds[1]]: targetTraitor,
+    [sInnIds[2]]: otherTraitor,
+    [targetTraitor]: otherTraitor,
+  };
+  castVotesInOrder(gSecret, secretVotes);
+  const sRes = gSecret.getResult();
+  ok(
+    sRes &&
+    sRes.secretMode === true &&
+    sRes.outcome === TRAITOR_OUTCOME.INNOCENTS_WIN &&
+    sRes.eliminated.length === 1 &&
+    sRes.eliminated[0].id === targetTraitor &&
+    sRes.traitors.length === 2,
+    'Gizli Mod: Hain diğer haini oylayıp elediğinde Masumlar kazanır ve oyun sonunda gerçek roller açılır',
+  );
+}
+
 async function shareUnitTests() {
   const sampleSet = {
     name: 'Paylaşım Testi',
@@ -1057,6 +1728,8 @@ async function uiTests() {
     ok($('.howto-content').textContent.includes('Gizli Görevli') && $('.howto-content').textContent.includes('Sahne'), 'Nasıl Oynanır Sessiz Sinema sekmesi tüm alt modları anlatıyor');
     click('[data-htp-tab="puppet"]');
     ok($('.howto-content').textContent.includes('Yönlendirici') && $('.howto-content').textContent.includes('takım arkadaşları'), 'Nasıl Oynanır Kukla sekmesi kuralları ve örneği gösteriyor');
+    click('[data-htp-tab="traitor"]');
+    ok($('.howto-content').textContent.includes('Aramızdaki Hain') && $('.howto-content').textContent.includes('Berabere'), 'Nasıl Oynanır Aramızdaki Hain sekmesi tüm kuralları gösteriyor');
     click('[data-action="back"]');
     await waitFor(() => $('.screen-menu'), 2000, 'nasıl oynanırdan menüye dönüş');
 
@@ -1176,6 +1849,279 @@ async function uiTests() {
     click('[data-go="history"]');
     await waitFor(() => $('.screen-history'), 2000, 'geçmiş kukla');
     ok($('.history-item').textContent.includes('Kukla'), 'Kukla oyunu geçmişe türüyle kaydediliyor');
+
+    // ——— Aramızdaki Hain Tam Arayüz Akışı ———
+    click('[data-action="back"]');
+    await waitFor(() => $('.screen-menu'), 2000, 'menü hain');
+    click('[data-go="gameselect"]');
+    await waitFor(() => $('.screen-gameselect'), 2000, 'oyun seçimi hain');
+    const gameCards = $$('.gameselect-card').map((b) => b.dataset.selectGame);
+    ok(
+      gameCards.join(',') === 'tabu,charades,puppet,traitor',
+      'Oyun Seç ekranında 4 oyun (Tabu, Sessiz Sinema, Kukla, Aramızdaki Hain) doğru sırada',
+    );
+    click('[data-select-game="traitor"]');
+    await waitFor(() => $('.screen-traitorsetup'), 2000, 'hain kurulum');
+
+    // 3 oyuncudan azken başlatma engellenmeli
+    const addTraitorPlayer = (name) => {
+      const f = $('[data-traitor-add-form]');
+      f.player.value = name;
+      f.requestSubmit();
+    };
+    addTraitorPlayer('Deniz');
+    addTraitorPlayer('Deniz'); // aynı isim serbest!
+    ok($$('.traitor-player-row').length === 2, 'Aramızdaki Hain kurulumunda aynı isimle birden fazla oyuncu eklenebiliyor');
+    click('[data-action="start"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'hain min 3 oyuncu uyarısı');
+    ok($('.modal-body').textContent.includes('en az 3 oyuncu'), '3 oyuncudan az iken Aramızdaki Hain başlatılamıyor');
+    await closeModal();
+
+    // 3. ve 4. ve 5. oyuncuyu ekle, birini düzenle
+    addTraitorPlayer('Can');
+    addTraitorPlayer('Zeynep');
+    addTraitorPlayer('Mert');
+    const secondEditBtn = $$('[data-edit-player]')[1];
+    secondEditBtn.click();
+    const editForm = $('[data-edit-form]');
+    editForm.editName.value = 'Deniz 2';
+    editForm.requestSubmit();
+    ok($$('.traitor-player-name').map((el) => el.textContent.trim()).join(',') === 'Deniz,Deniz 2,Can,Zeynep,Mert', 'Oyuncu düzenleme çalışıyor ve eklenme sırası korunuyor');
+
+    // 5 oyuncuda manuel 3 hain uyarısı kontrolü, 2 hain geçerli!
+    click('[data-tmode="manual"]');
+    click('[data-tcount="3"]');
+    ok(!$('[data-traitor-warn]').classList.contains('hidden') && $('[data-traitor-warn]').textContent.includes('en az 7'), '5 oyuncuda 3 hain seçilince Türkçe uyarı gösteriliyor');
+    click('[data-tcount="2"]');
+    ok($('[data-traitor-warn]').classList.contains('hidden'), '5 oyuncuda 2 hain geçerli');
+
+    // Manuel 1 tur + Özet kontrolü
+    click('[data-rmode="manual"]');
+    click('[data-rcount="1"]');
+    ok(
+      $('[data-sum-players]').textContent === '5' &&
+      $('[data-sum-traitors]').textContent === '2 Hain' &&
+      $('[data-sum-rounds]').textContent === '1 Tur' &&
+      $('[data-sum-speeches]').textContent === '5',
+      'Kurulum özet kartı oyuncu, hain, tur ve toplam konuşma sayısını doğru gösteriyor',
+    );
+
+    // Oyunu Başlat -> Gizli Kelime Dağıtımı (REVEAL)
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-traitorplay [data-phase="reveal-handoff"]'), 2000, 'hain gizli dağıtım');
+    const sess1 = LS('traitor.session.active');
+    const normalW1 = sess1.wordData.normalWord;
+    const traitorW1 = sess1.wordData.traitorWord;
+    const pair1Id = sess1.wordData.pairId;
+    const session1Id = sess1.sessionId;
+
+    // Gizlilik: handoff ekranında gizli kelimeler veya HAİN/MASUM yazmamalı
+    const handoffText1 = $('.screen-traitorplay').textContent;
+    ok(
+      !handoffText1.includes(normalW1) && !handoffText1.includes(traitorW1) && !$('[data-secret-word]'),
+      'Senaryo 17 (UI): Devir (handoff) ekranında hiçbir gizli kelime DOM’da bulunmuyor',
+    );
+
+    // 1. oyuncunun kelimesini aç, sonra sayfa yenile -> güvenli devir ekranına dönmeli!
+    click('[data-action="open-reveal"]');
+    await waitFor(() => $('[data-phase="reveal-secret"]'), 2000, 'gizli kart açıldı');
+    const firstWordShown = $('[data-secret-word]').textContent.trim();
+    ok(firstWordShown === normalW1 || firstWordShown === traitorW1, 'Oyuncu kendi gizli kelimesini görüyor');
+
+    await loadApp();
+    await waitFor(() => $('.screen-traitorplay [data-phase="reveal-handoff"]'), 4000, 'yenileme sonrası güvenli devir');
+    ok(
+      !$('.screen-traitorplay').textContent.includes(normalW1) &&
+      !$('.screen-traitorplay').textContent.includes(traitorW1) &&
+      !$('.screen-traitorplay [data-secret-word]'),
+      'Senaryo 17 (UI refresh): Sayfa yenilenince açık gizli kart gizlenip güvenli devir ekranına dönüyor',
+    );
+
+    // Tüm 5 oyuncu için gizli dağıtımı tamamla; masumlar hain görmemeli, 2 hain birbirini görmeli!
+    const observedRoles = [];
+    const expectedTraitorNames = sess1.players.filter((p) => sess1.roles[p.id] === 'traitor').map((p) => p.name);
+    for (let i = 0; i < 5; i++) {
+      await waitFor(() => $('[data-phase="reveal-handoff"]'), 2000, `devir ${i + 1}`);
+      ok(!$('.screen-traitorplay').textContent.includes(normalW1) && !$('.screen-traitorplay').textContent.includes(traitorW1), `Oyuncu ${i + 1} devir ekranı gizli kelime sızdırmıyor`);
+      click('[data-action="open-reveal"]');
+      await waitFor(() => $('[data-phase="reveal-secret"]'), 2000, `kart ${i + 1}`);
+      const isT = $('.traitor-secret-card').classList.contains('role-traitor');
+      const shownWord = $('[data-secret-word]').textContent.trim();
+      const playerName = $('.traitor-secret-player').textContent.trim();
+      observedRoles.push({ name: playerName, isTraitor: isT, word: shownWord });
+      if (!isT) {
+        ok(!$('[data-fellow-traitors]') && shownWord === normalW1, `Senaryo 16 (UI): Masum oyuncu (${playerName}) yalnızca normal kelimeyi görüyor ve hain listesi yok`);
+      } else {
+        const otherTraitorName = expectedTraitorNames.find((n) => n !== playerName);
+        const fellowsEl = $('[data-fellow-traitors]');
+        ok(
+          shownWord === traitorW1 && Boolean(fellowsEl) && fellowsEl.textContent.includes(otherTraitorName),
+          `Senaryo 15 (UI): Hain oyuncu (${playerName}) hain kelimesini ve diğer haini (${otherTraitorName}) görüyor`,
+        );
+      }
+      click('[data-action="confirm-reveal"]');
+    }
+
+    // Konuşma Aşaması (SPEAKING) — eklenme sırası + gizlilik kontrolü
+    await waitFor(() => $('[data-phase="speaking"]'), 2000, 'konuşma aşaması');
+    const speakingDom = $('.screen-traitorplay').textContent;
+    ok(!speakingDom.includes(normalW1) && !speakingDom.includes(traitorW1), 'Konuşma aşamasında gizli kelimeler DOM’da yer almıyor');
+    const speakersSeen = [];
+    for (let i = 0; i < 5; i++) {
+      speakersSeen.push($('[data-current-speaker]').textContent.trim());
+      click('[data-action="next-speaker"]');
+      await sleep(10);
+    }
+    ok(speakersSeen.join(',') === 'Deniz,Deniz 2,Can,Zeynep,Mert', 'Konuşma aşaması tam olarak eklenme sırasını izliyor');
+
+    // 1. Oylama (VOTING_1) — 2-2-1 eşitlik oluşturup 2. Oylamaya geç!
+    await waitFor(() => $('[data-phase="vote-handoff"]'), 2000, '1. oylama');
+    const snapV1 = LS('traitor.session.active');
+    const pIds = snapV1.players.map((p) => p.id);
+    const pNames = Object.fromEntries(snapV1.players.map((p) => [p.id, p.name]));
+    // pIds[0]: 2 oy (from 1, 2), pIds[1]: 2 oy (from 0, 3), pIds[2]: 1 oy (from 4) -> eşitlik!
+    const r1Targets = [pIds[1], pIds[0], pIds[0], pIds[1], pIds[2]];
+    for (let i = 0; i < 5; i++) {
+      await waitFor(() => $('[data-phase="vote-handoff"]'), 2000, `r1 devir ${i + 1}`);
+      click('[data-action="open-ballot"]');
+      await waitFor(() => $('[data-phase="vote-ballot"]'), 2000, `r1 pusula ${i + 1}`);
+      const candIds = $$('[data-candidate-id]').map((b) => b.dataset.candidateId);
+      ok(!candIds.includes(pIds[i]), `1. oylamada ${pNames[pIds[i]]} kendisine oy veremiyor`);
+      click(`[data-candidate-id="${r1Targets[i]}"]`);
+      click('[data-action="cast-vote"]');
+    }
+
+    // Eşitlik Bildirimi (TIE_NOTICE) -> 2. Oylama (VOTING_2)
+    await waitFor(() => $('[data-phase="tie-notice"]'), 2000, 'eşitlik ekranı');
+    ok($('.traitor-tie-banner').textContent.includes('Eşitlik'), '1. oylama eşitliği kullanıcıya bildiriliyor');
+    click('[data-action="start-vote-2"]');
+
+    // 2. Oylama: yalnızca pIds[0] ve pIds[1] aday olmalı; pIds[0] 4 oy, pIds[1] 1 oy -> pIds[0] elenir
+    const r2Targets = [pIds[1], pIds[0], pIds[0], pIds[0], pIds[0]];
+    for (let i = 0; i < 5; i++) {
+      await waitFor(() => $('[data-phase="vote-handoff"]'), 2000, `r2 devir ${i + 1}`);
+      click('[data-action="open-ballot"]');
+      await waitFor(() => $('[data-phase="vote-ballot"]'), 2000, `r2 pusula ${i + 1}`);
+      const candIds = $$('[data-candidate-id]').map((b) => b.dataset.candidateId);
+      ok(
+        candIds.every((id) => id === pIds[0] || id === pIds[1]) && !candIds.includes(pIds[i]),
+        `2. oylamada yalnızca eşit adaylar sunuluyor (${pNames[pIds[i]]})`,
+      );
+      click(`[data-candidate-id="${r2Targets[i]}"]`);
+      click('[data-action="cast-vote"]');
+    }
+
+    // Oyun Sonu (FINISHED)
+    await waitFor(() => $('[data-phase="finished"]'), 2000, 'hain oyun sonu');
+    const finText = $('.screen-traitorplay').textContent;
+    ok(
+      finText.includes(normalW1) &&
+      finText.includes(traitorW1) &&
+      finText.includes('Elenen Oyuncular') &&
+      finText.includes('Hainler') &&
+      finText.includes('1. Oylama Sonuçları') &&
+      finText.includes('2. Oylama Sonuçları'),
+      'Oyun sonu ekranı kelimeleri, elenenleri, hainleri ve 1./2. oylama sonuçlarını eksiksiz gösteriyor',
+    );
+
+    // Senaryo 13 (UI): Yeniden Oyna modalı -> ayarları değiştirip aynı oyuncularla taze oyun başlat
+    click('[data-action="replay"]');
+    await waitFor(() => $('.traitor-replay-modal'), 2000, 'yeniden oyna modalı');
+    click('[data-rp-rmode="manual"]');
+    click('[data-rp-rcount="2"]');
+    click('.modal-actions .btn-traitor');
+    await waitFor(() => !$('.modal-overlay') && $('.screen-traitorplay [data-phase="reveal-handoff"]'), 2000, 'yeniden oyna başlatıldı');
+    const sess2 = LS('traitor.session.active');
+    ok(
+      sess2 &&
+      sess2.sessionId !== session1Id &&
+      sess2.wordData.pairId !== pair1Id &&
+      sess2.players.length === 5 &&
+      sess2.speaking.totalRounds === 2,
+      'Senaryo 13 (UI): Yeniden Oyna aynı oyuncularla taze oturum başlatıyor, ayar güncelliyor ve önceki kelime çiftini tekrar etmiyor',
+    );
+
+    // Senaryo 14 (UI): Oyun ortasında Çıkış -> Ana Menü
+    click('[data-action="quit"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'hain çıkış onayı');
+    await closeModal();
+    await waitFor(() => $('.screen-menu'), 2000, 'hain ana menüye çıkış');
+    ok(LS('traitor.session.active') === null, 'Senaryo 14 (UI): Çıkış aktif oturumu temizleyip ana menüye dönüyor');
+
+    // ——— Aramızdaki Hain: Gizli Mod (secretMode) Tam UI Akışı ———
+    click('[data-go="gameselect"]');
+    await waitFor(() => $('.screen-gameselect'), 2000, 'oyun seçimi gizli mod');
+    click('[data-select-game="traitor"]');
+    await waitFor(() => $('.screen-traitorsetup'), 2000, 'gizli mod kurulum');
+    const secretChk = $('[data-tsecret]');
+    ok(Boolean(secretChk) && secretChk.checked === false && $('[data-sum-secret]').textContent.includes('Kapalı'), 'Gizli Mod kurulum anahtarı varsayılan olarak kapalı');
+    secretChk.click();
+    ok(secretChk.checked === true && $('[data-sum-secret]').textContent.includes('Açık') && LS('traitor.settings').secretMode === true, 'Gizli Mod açıldığında özet ve depolama güncelleniyor');
+    click('[data-rmode="manual"]');
+    click('[data-rcount="1"]');
+    click('[data-tmode="manual"]');
+    click('[data-tcount="2"]');
+    click('[data-action="start"]');
+    await waitFor(() => $('.screen-traitorplay [data-phase="reveal-handoff"]'), 2000, 'gizli mod dağıtım');
+
+    const gmSess = LS('traitor.session.active');
+    ok(gmSess && gmSess.secretMode === true, 'Gizli Mod oturumu secretMode: true ile başlatıldı');
+    let allHiddenCardsClean = true;
+    for (let i = 0; i < 5; i++) {
+      await waitFor(() => $('[data-phase="reveal-handoff"]'), 2000, `gizli mod devir ${i + 1}`);
+      click('[data-action="open-reveal"]');
+      await waitFor(() => $('[data-phase="reveal-secret"]'), 2000, `gizli mod kart ${i + 1}`);
+      const cardEl = $('.traitor-secret-card');
+      const badgeTxt = $('.traitor-role-badge')?.textContent || '';
+      const hasRoleLeak = cardEl.classList.contains('role-traitor') ||
+        cardEl.classList.contains('role-innocent') ||
+        !cardEl.classList.contains('role-hidden') ||
+        !badgeTxt.includes('ROL GİZLİ') ||
+        Boolean($('[data-fellow-traitors]'));
+      if (hasRoleLeak) allHiddenCardsClean = false;
+      click('[data-action="confirm-reveal"]');
+    }
+    ok(allHiddenCardsClean, 'Gizli Mod (UI): Tüm oyuncular (hain+masum) nötr .role-hidden kartı görüyor; rol ve hain listesi DOM’da yok');
+
+    // Konuşma ve oylamada Gizli Mod rozeti + hızlı bitiş -> Oyun sonunda gerçek roller açıklanmalı
+    await waitFor(() => $('[data-phase="speaking"]'), 2000, 'gizli mod konuşma');
+    ok(Boolean($('[data-secret-mode-badge]')), 'Gizli Mod konuşma aşamasında rozet gösteriliyor');
+    for (let i = 0; i < 5; i++) {
+      click('[data-action="next-speaker"]');
+      await sleep(10);
+    }
+    const gmPlayers = gmSess.players;
+    const gmTraitorId = gmPlayers.find((p) => gmSess.roles[p.id] === 'traitor').id;
+    const gmInnId = gmPlayers.find((p) => gmSess.roles[p.id] === 'innocent').id;
+    for (let i = 0; i < 5; i++) {
+      await waitFor(() => $('[data-phase="vote-handoff"]'), 2000, `gizli mod oy devir ${i + 1}`);
+      click('[data-action="open-ballot"]');
+      await waitFor(() => $('[data-phase="vote-ballot"]'), 2000, `gizli mod oy pusula ${i + 1}`);
+      const target = gmPlayers[i].id === gmTraitorId ? gmInnId : gmTraitorId;
+      click(`[data-candidate-id="${target}"]`);
+      click('[data-action="cast-vote"]');
+    }
+    await waitFor(() => $('[data-phase="finished"]'), 2000, 'gizli mod sonuç');
+    ok(
+      Boolean($('[data-secret-mode-badge]')) &&
+      $('.screen-traitorplay').textContent.includes('Masumlar Kazandı') &&
+      $$('.traitor-result-table .pill-traitor').length === 2,
+      'Gizli Mod oyun sonunda rozet ve gerçek roller (2 hain) eksiksiz açıklanıyor',
+    );
+
+    // Yeniden Oyna modalında Gizli Mod anahtarını kapatıp normal modda yeni oyun başlat
+    click('[data-action="replay"]');
+    await waitFor(() => $('.traitor-replay-modal'), 2000, 'gizli mod yeniden oyna modalı');
+    const rpSecret = $('[data-rp-secret]');
+    ok(Boolean(rpSecret) && rpSecret.checked === true, 'Yeniden Oyna modalında Gizli Mod anahtarı mevcut oyuna göre açık geliyor');
+    rpSecret.click();
+    click('.modal-actions .btn-traitor');
+    await waitFor(() => !$('.modal-overlay') && $('.screen-traitorplay [data-phase="reveal-handoff"]'), 2000, 'gizli mod kapalı yeni oyun');
+    ok(LS('traitor.session.active')?.secretMode === false && LS('traitor.settings')?.secretMode === false, 'Yeniden Oyna modalından Gizli Mod kapatılarak yeni oyun başlatılabiliyor');
+    click('[data-action="quit"]');
+    await waitFor(() => $('.modal-overlay'), 2000, 'gizli mod çıkış');
+    await closeModal();
+    await waitFor(() => $('.screen-menu'), 2000, 'gizli mod menü');
   } catch (e) {
     ok(false, 'Arayüz testi hatası: ' + e.message);
   } finally {
@@ -1188,6 +2134,7 @@ async function uiTests() {
   try { unitTests(); } catch (e) { ok(false, 'Birim testi hatası: ' + e.message); }
   try { charadesUnitTests(); } catch (e) { ok(false, 'Sessiz Sinema birim testi hatası: ' + e.message); }
   try { puppetUnitTests(); } catch (e) { ok(false, 'Kukla birim testi hatası: ' + e.message); }
+  try { traitorUnitTests(); } catch (e) { ok(false, 'Aramızdaki Hain birim testi hatası: ' + e.message); }
   try { await shareUnitTests(); } catch (e) { ok(false, 'Paylaşım testi hatası: ' + e.message); }
   await uiTests();
   out.innerHTML = lines.map((l) => `<span class="${l.startsWith('✔') ? 'pass' : 'fail'}">${l}</span>`).join('\n')

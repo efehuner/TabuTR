@@ -1074,3 +1074,641 @@ button.card:hover { border-color: rgba(15, 23, 42, 0.18); }
 @media (min-width: 900px) {
   .tabu-card, .answer-buttons { max-width: 560px !important; }
 }
+
+/* ═══════════════════════════════════════════
+   Aramızdaki Hain – Sosyal Çıkarım Modu
+   Sakin, gizemli mor/kayrak mat estetik
+   ═══════════════════════════════════════════ */
+.btn-traitor {
+  background: var(--purple);
+  color: #fff;
+  font-weight: 700;
+  border-color: transparent;
+}
+.btn-traitor:hover:not(:disabled) { background: #6d28d9; }
+
+.gameselect-card.game-traitor:hover {
+  border-color: rgba(124, 58, 237, 0.36);
+}
+
+.howto-tabs { flex-wrap: wrap; }
+.howto-tabs .tab { flex: 1 1 120px; }
+
+/* ——— Kurulum ——— */
+.traitor-resume-banner {
+  border-color: rgba(124, 58, 237, 0.36);
+  background: #f6f4ff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.traitor-resume-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.traitor-resume-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #5b21b6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.traitor-resume-meta { margin: 0; font-size: 0.9rem; color: var(--ink-2); }
+.traitor-resume-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.traitor-resume-actions .btn { flex: 1 1 140px; }
+
+.traitor-add-form { display: flex; gap: 8px; margin-bottom: 12px; }
+.traitor-add-form input {
+  flex: 1; min-width: 0; min-height: 46px; padding: 10px 12px;
+  border: 1px solid rgba(15, 23, 42, 0.14); border-radius: 12px; background: var(--card);
+}
+.traitor-add-form input:focus { border-color: var(--purple); outline: none; }
+
+.traitor-player-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.traitor-player-row {
+  display: flex; align-items: center; gap: 8px; min-height: 48px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  padding: 4px 6px 4px 12px;
+}
+.traitor-player-num {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; flex-shrink: 0;
+  font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--purple); color: #fff;
+}
+.traitor-player-name {
+  flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere;
+}
+.traitor-player-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.traitor-player-actions .icon-btn { width: 36px; height: 36px; font-size: 0.92rem; }
+.traitor-player-actions .icon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.traitor-inline-edit {
+  flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0;
+}
+.traitor-inline-edit input {
+  flex: 1; min-width: 0; min-height: 38px; padding: 6px 10px;
+  border: 1px solid var(--purple); border-radius: 8px; background: var(--card); font-weight: 600;
+}
+.traitor-inline-edit input:focus { outline: none; }
+
+.traitor-set-all {
+  margin-bottom: 10px;
+  width: 100%;
+}
+.traitor-set-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.traitor-set-card {
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  padding: 12px 14px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--bg);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.traitor-set-card:hover { background: var(--card); border-color: rgba(15, 23, 42, 0.2); }
+.traitor-set-card.active {
+  background: var(--card);
+  border: 1.5px solid var(--set-accent, var(--purple));
+}
+.traitor-set-card:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.traitor-set-top { display: flex; align-items: center; gap: 8px; }
+.traitor-set-icon { font-size: 1.2rem; line-height: 1; flex-shrink: 0; }
+.traitor-set-name { flex: 1; font-weight: 700; font-size: 0.94rem; line-height: 1.25; }
+.traitor-set-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.35; }
+.traitor-set-count { font-size: 0.78rem; font-weight: 600; color: var(--ink-2); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.traitor-set-card.active .set-check {
+  background: var(--set-accent, var(--purple));
+  border-color: var(--set-accent, var(--purple));
+  color: #fff;
+}
+
+.traitor-count-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.traitor-choice-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 58px; padding: 10px 8px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  font-weight: 700; font-size: 0.96rem; font-variant-numeric: tabular-nums;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.traitor-choice-btn small { font-size: 0.74rem; font-weight: 500; color: var(--muted); }
+.traitor-choice-btn:hover { background: var(--card); border-color: rgba(15, 23, 42, 0.2); }
+.traitor-choice-btn.active {
+  background: var(--purple); border-color: var(--purple); color: #fff;
+}
+.traitor-choice-btn.active small { color: rgba(255, 255, 255, 0.84); }
+.traitor-choice-btn.invalid-choice {
+  border-color: rgba(225, 29, 72, 0.45);
+}
+.traitor-choice-btn.active.invalid-choice {
+  background: var(--red); border-color: var(--red); color: #fff;
+}
+.traitor-choice-btn:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+
+.traitor-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.traitor-summary-item {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.traitor-summary-item span { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+.traitor-summary-item b { font-size: 1.12rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.traitor-summary-item.summary-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.traitor-validation-warn {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--red-light);
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  color: var(--red-dark);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* ——— Oyun Ekranı Ortak ——— */
+.traitor-stage {
+  width: 100%;
+  max-width: 580px;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.traitor-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.traitor-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.traitor-pill-violet {
+  background: #f3e8ff;
+  border-color: rgba(124, 58, 237, 0.24);
+  color: #6d28d9;
+}
+
+/* ——— Gizli Dağıtım & Oylama Devir Ekranı ——— */
+.traitor-handoff-card {
+  background: var(--card);
+  border: 1.5px solid rgba(124, 58, 237, 0.28);
+  border-radius: 20px;
+  padding: 28px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-shadow: var(--shadow);
+}
+.traitor-handoff-icon {
+  width: 60px; height: 60px; border-radius: 16px;
+  display: grid; place-items: center;
+  font-size: 1.9rem;
+  background: #f6f4ff;
+  border: 1px solid rgba(124, 58, 237, 0.2);
+}
+.traitor-handoff-kicker {
+  font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--purple);
+}
+.traitor-handoff-name {
+  font-size: clamp(1.9rem, 8.5vw, 2.8rem);
+  font-weight: 800; line-height: 1.1; overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.traitor-handoff-note {
+  margin: 0; font-size: 0.94rem; color: var(--muted); max-width: 34ch;
+}
+.traitor-handoff-card .btn { width: 100%; min-height: 56px; margin-top: 4px; }
+
+/* ——— Gizli Rol & Kelime Kartı ——— */
+.traitor-secret-card {
+  background: var(--card);
+  border-radius: 20px;
+  border: 1.5px solid var(--line);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  animation: cardIn 0.15s var(--ease);
+}
+.traitor-secret-card.role-innocent {
+  border-color: rgba(21, 128, 61, 0.4);
+}
+.traitor-secret-card.role-traitor {
+  border-color: rgba(225, 29, 72, 0.45);
+}
+.traitor-secret-card.role-hidden {
+  border-color: rgba(124, 58, 237, 0.42);
+}
+.traitor-secret-head {
+  padding: 20px 18px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+}
+.role-innocent .traitor-secret-head { background: #15803d; }
+.role-traitor .traitor-secret-head { background: #9f1239; }
+.role-hidden .traitor-secret-head { background: #4c1d95; }
+.traitor-secret-player {
+  font-size: 0.84rem; font-weight: 600; opacity: 0.9;
+}
+.traitor-role-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 14px; border-radius: 999px;
+  background: rgba(15, 23, 42, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.82rem; font-weight: 800; letter-spacing: 0.08em;
+}
+.traitor-secret-body {
+  padding: 24px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.traitor-secret-label {
+  font-size: 0.76rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--muted);
+}
+.traitor-secret-word {
+  font-size: clamp(1.85rem, 8vw, 2.55rem);
+  font-weight: 800; line-height: 1.15; letter-spacing: 0.01em;
+  text-transform: uppercase; overflow-wrap: anywhere;
+  color: var(--ink);
+  padding: 14px 18px; width: 100%;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.traitor-secret-tip {
+  margin: 0; font-size: 0.92rem; color: var(--ink-2); max-width: 36ch;
+}
+.traitor-fellows-box {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff1f2;
+  border: 1px solid rgba(225, 29, 72, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.traitor-fellows-title {
+  font-size: 0.76rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--red-dark);
+}
+.traitor-fellows-list {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+}
+.traitor-fellow-pill {
+  padding: 5px 12px; border-radius: 999px;
+  background: var(--card); border: 1px solid rgba(225, 29, 72, 0.28);
+  color: var(--red-dark); font-weight: 700; font-size: 0.88rem;
+}
+
+/* ——— Konuşma Aşaması ——— */
+.traitor-speaker-card {
+  background: var(--card);
+  border: 1.5px solid rgba(124, 58, 237, 0.35);
+  border-radius: 20px;
+  padding: 24px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+.traitor-speaker-name {
+  font-size: clamp(1.9rem, 8.5vw, 2.7rem);
+  font-weight: 800; line-height: 1.12; overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.traitor-speaker-tip {
+  margin: 0; font-size: 0.92rem; color: var(--ink-2); max-width: 38ch;
+}
+
+.traitor-order-list {
+  list-style: none; padding: 0; margin: 0;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.traitor-order-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--bg); border: 1px solid var(--line);
+  font-size: 0.94rem;
+}
+.traitor-order-item.active {
+  background: #f6f4ff;
+  border: 1.5px solid var(--purple);
+}
+.traitor-order-item.spoken { opacity: 0.68; }
+.traitor-order-idx {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; flex-shrink: 0;
+  font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--card); border: 1px solid var(--line); color: var(--ink-2);
+}
+.traitor-order-item.active .traitor-order-idx {
+  background: var(--purple); border-color: var(--purple); color: #fff;
+}
+.traitor-order-item.spoken .traitor-order-idx {
+  background: #dcfce7; border-color: rgba(21, 128, 61, 0.25); color: #166534;
+}
+.traitor-order-name { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.traitor-order-status {
+  font-size: 0.78rem; font-weight: 700; color: var(--muted); white-space: nowrap;
+}
+.traitor-order-item.active .traitor-order-status { color: var(--purple); }
+.traitor-order-item.spoken .traitor-order-status { color: var(--green); }
+
+/* ——— Oylama ——— */
+.traitor-ballot-list {
+  display: flex; flex-direction: column; gap: 8px;
+}
+.traitor-candidate-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 54px; padding: 12px 16px;
+  border-radius: 14px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); text-align: left;
+  font-weight: 700; font-size: 1rem;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.traitor-candidate-btn:hover { background: var(--card); border-color: rgba(15, 23, 42, 0.22); }
+.traitor-candidate-btn.selected {
+  background: #f6f4ff;
+  border: 1.5px solid var(--purple);
+  color: #5b21b6;
+}
+.traitor-candidate-btn:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.traitor-radio-dot {
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+  border: 1.5px solid #cbd5e1; background: var(--card);
+  display: grid; place-items: center; font-size: 0.76rem; color: transparent;
+}
+.traitor-candidate-btn.selected .traitor-radio-dot {
+  background: var(--purple); border-color: var(--purple); color: #fff;
+}
+
+/* ——— Eşitlik & Oy Dağılımı ——— */
+.traitor-tie-banner {
+  border-color: rgba(180, 83, 9, 0.35);
+  background: #fffbeb;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.traitor-tie-banner h2 { font-size: 1.25rem; color: #92400e; }
+.traitor-tie-banner p { margin: 0; color: var(--ink-2); font-size: 0.94rem; }
+
+.traitor-tally-list {
+  display: flex; flex-direction: column; gap: 8px;
+}
+.traitor-tally-row {
+  display: flex; flex-direction: column; gap: 5px;
+  padding: 10px 12px; border-radius: 12px;
+  background: var(--bg); border: 1px solid var(--line);
+}
+.traitor-tally-row.is-top {
+  border-color: rgba(124, 58, 237, 0.38);
+  background: #f6f4ff;
+}
+.traitor-tally-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.traitor-tally-name {
+  font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.traitor-tally-votes {
+  font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap;
+}
+.traitor-tally-track {
+  height: 6px; border-radius: 999px; background: rgba(15, 23, 42, 0.08); overflow: hidden;
+}
+.traitor-tally-fill {
+  height: 100%; border-radius: 999px; background: var(--purple);
+}
+
+/* ——— Oyun Sonu ——— */
+.traitor-mode-row {
+  display: flex;
+  justify-content: center;
+}
+.traitor-hero-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+
+.traitor-result-hero {
+  border-radius: 20px;
+  padding: 26px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  box-shadow: var(--shadow);
+}
+.traitor-result-hero.outcome-innocents { background: #15803d; }
+.traitor-result-hero.outcome-traitors { background: #9f1239; }
+.traitor-result-hero.outcome-draw { background: #5b21b6; }
+.traitor-result-emoji { font-size: 3rem; line-height: 1; }
+.traitor-result-title { font-size: clamp(1.7rem, 7.5vw, 2.3rem); font-weight: 800; }
+.traitor-result-reason { margin: 0; font-size: 0.96rem; opacity: 0.92; max-width: 40ch; }
+
+.traitor-words-reveal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.traitor-word-tile {
+  padding: 14px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.traitor-word-tile span { font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+.traitor-word-tile b { font-size: 1.2rem; font-weight: 800; overflow-wrap: anywhere; }
+.traitor-word-tile.tile-normal { border-color: rgba(21, 128, 61, 0.3); }
+.traitor-word-tile.tile-normal span { color: var(--green); }
+.traitor-word-tile.tile-traitor { border-color: rgba(225, 29, 72, 0.3); }
+.traitor-word-tile.tile-traitor span { color: var(--red-dark); }
+
+.traitor-chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.traitor-role-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+}
+.pill-innocent { background: #dcfce7; color: #166534; }
+.pill-traitor { background: var(--red-light); color: var(--red-dark); }
+.pill-eliminated { background: #fef3c7; color: #92400e; }
+
+.traitor-result-table td:first-child { text-align: left; font-weight: 700; }
+.traitor-result-table th:first-child { text-align: left; }
+
+.traitor-replay-modal { display: flex; flex-direction: column; gap: 14px; }
+.traitor-replay-modal .setting { padding: 12px 0; }
+
+/* ——— Aramızdaki Hain Koyu Tema ——— */
+:root[data-theme="dark"] .traitor-resume-banner {
+  background: rgba(124, 58, 237, 0.14);
+  border-color: rgba(167, 139, 250, 0.36);
+}
+:root[data-theme="dark"] .traitor-resume-title { color: #c4b5fd; }
+:root[data-theme="dark"] .traitor-add-form input,
+:root[data-theme="dark"] .traitor-inline-edit input {
+  background: #0c162b; color: var(--ink); border-color: rgba(148, 184, 236, 0.22);
+}
+:root[data-theme="dark"] .traitor-add-form input:focus,
+:root[data-theme="dark"] .traitor-inline-edit input:focus { border-color: #a78bfa; }
+:root[data-theme="dark"] .traitor-set-card {
+  background: #0c162b; border-color: rgba(148, 184, 236, 0.16);
+}
+:root[data-theme="dark"] .traitor-set-card:not(.active):hover {
+  background: #1a2a4d; border-color: rgba(148, 184, 236, 0.3);
+}
+:root[data-theme="dark"] .traitor-set-card.active {
+  background: #1f3156;
+  border: 1.5px solid var(--set-accent, #a78bfa);
+  box-shadow: 0 0 0 1px var(--set-accent, #a78bfa), 0 0 14px color-mix(in srgb, var(--set-accent, #7c3aed) 34%, transparent);
+}
+:root[data-theme="dark"] .traitor-choice-btn {
+  background: #0c162b; border-color: rgba(148, 184, 236, 0.18); color: var(--ink);
+}
+:root[data-theme="dark"] .traitor-choice-btn:not(.active):hover {
+  background: #1f3156; border-color: rgba(148, 184, 236, 0.32);
+}
+:root[data-theme="dark"] .traitor-choice-btn.active {
+  background: #7c3aed; border-color: #a78bfa; color: #fff;
+}
+:root[data-theme="dark"] .traitor-choice-btn.active.invalid-choice {
+  background: #e11d48; border-color: #fb7185; color: #fff;
+}
+:root[data-theme="dark"] .traitor-validation-warn {
+  background: rgba(225, 29, 72, 0.16); border-color: rgba(251, 113, 133, 0.34); color: #fda4af;
+}
+:root[data-theme="dark"] .traitor-pill-violet {
+  background: rgba(124, 58, 237, 0.22); border-color: rgba(167, 139, 250, 0.34); color: #ddd6fe;
+}
+:root[data-theme="dark"] .traitor-handoff-card {
+  border-color: rgba(167, 139, 250, 0.34);
+}
+:root[data-theme="dark"] .traitor-secret-card.role-hidden {
+  border-color: rgba(167, 139, 250, 0.45);
+}
+:root[data-theme="dark"] .role-hidden .traitor-secret-head {
+  background: #5b21b6;
+}
+:root[data-theme="dark"] .traitor-handoff-icon {
+  background: rgba(124, 58, 237, 0.18); border-color: rgba(167, 139, 250, 0.28);
+}
+:root[data-theme="dark"] .traitor-handoff-kicker { color: #c4b5fd; }
+:root[data-theme="dark"] .traitor-fellows-box {
+  background: rgba(225, 29, 72, 0.16); border-color: rgba(251, 113, 133, 0.3);
+}
+:root[data-theme="dark"] .traitor-fellows-title { color: #fda4af; }
+:root[data-theme="dark"] .traitor-fellow-pill {
+  background: #1f3156; border-color: rgba(251, 113, 133, 0.34); color: #fecdd3;
+}
+:root[data-theme="dark"] .traitor-speaker-card { border-color: rgba(167, 139, 250, 0.38); }
+:root[data-theme="dark"] .traitor-order-item.active {
+  background: rgba(124, 58, 237, 0.18); border-color: #a78bfa;
+}
+:root[data-theme="dark"] .traitor-order-item.active .traitor-order-status { color: #c4b5fd; }
+:root[data-theme="dark"] .traitor-order-item.spoken .traitor-order-idx {
+  background: rgba(22, 163, 74, 0.22); border-color: rgba(74, 222, 128, 0.3); color: #86efac;
+}
+:root[data-theme="dark"] .traitor-order-item.spoken .traitor-order-status { color: #4ade80; }
+:root[data-theme="dark"] .traitor-candidate-btn {
+  background: #0c162b; border-color: rgba(148, 184, 236, 0.18);
+}
+:root[data-theme="dark"] .traitor-candidate-btn:hover {
+  background: #1f3156; border-color: rgba(148, 184, 236, 0.32);
+}
+:root[data-theme="dark"] .traitor-candidate-btn.selected {
+  background: rgba(124, 58, 237, 0.2); border-color: #a78bfa; color: #ede9fe;
+}
+:root[data-theme="dark"] .traitor-radio-dot {
+  background: #0c162b; border-color: rgba(148, 184, 236, 0.34);
+}
+:root[data-theme="dark"] .traitor-tie-banner {
+  background: rgba(180, 83, 9, 0.16); border-color: rgba(251, 191, 36, 0.32);
+}
+:root[data-theme="dark"] .traitor-tie-banner h2 { color: #fcd34d; }
+:root[data-theme="dark"] .traitor-tally-row.is-top {
+  background: rgba(124, 58, 237, 0.16); border-color: rgba(167, 139, 250, 0.38);
+}
+:root[data-theme="dark"] .traitor-tally-track { background: rgba(148, 184, 236, 0.14); }
+:root[data-theme="dark"] .traitor-word-tile.tile-normal { border-color: rgba(74, 222, 128, 0.3); }
+:root[data-theme="dark"] .traitor-word-tile.tile-normal span { color: #86efac; }
+:root[data-theme="dark"] .traitor-word-tile.tile-traitor { border-color: rgba(251, 113, 133, 0.32); }
+:root[data-theme="dark"] .traitor-word-tile.tile-traitor span { color: #fda4af; }
+:root[data-theme="dark"] .pill-innocent { background: rgba(22, 163, 74, 0.22); color: #86efac; }
+:root[data-theme="dark"] .pill-traitor { background: rgba(225, 29, 72, 0.22); color: #fda4af; }
+:root[data-theme="dark"] .pill-eliminated { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+
+@media (max-width: 420px) {
+  .traitor-stage { padding: 12px; gap: 12px; }
+  .traitor-pill { font-size: 0.76rem; padding: 4px 9px; }
+  .traitor-set-grid { grid-template-columns: 1fr; }
+  .traitor-words-reveal { grid-template-columns: 1fr; }
+  .traitor-summary-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 360px) {
+  .traitor-summary-grid { grid-template-columns: 1fr; }
+}

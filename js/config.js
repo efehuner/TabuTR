@@ -194,3 +194,17 @@ export const DEFAULT_PUPPET_SETTINGS = {
   difficulties: ['easy', 'medium', 'hard'],
   categories: PUPPET_CATEGORIES.map((c) => c.id),
 };
+
+/* ═════════════ Aramızdaki Hain Sabitleri ═════════════ */
+export const TRAITOR_MIN_PLAYERS = 3;
+export const TRAITOR_MAX_TRAITORS = 3;
+export const TRAITOR_ROUND_OPTIONS = [1, 2, 3];
+
+export const DEFAULT_TRAITOR_SETTINGS = {
+  selectedSetIds: ['all'],
+  traitorMode: 'random',   // 'random' | 'manual'
+  traitorCount: 1,         // 1 | 2 | 3
+  roundMode: 'random',     // 'random' | 'manual'
+  wordRounds: 2,           // 1 | 2 | 3
+  secretMode: false,       // Gizli Mod: kimse rolünü bilmez, hainler birbirini göremez
+};

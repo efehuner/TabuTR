@@ -1,4 +1,4 @@
-/** Oyun seçimi ekranı: Tabu, Sessiz Sinema veya Kukla. */
+/** Oyun seçimi ekranı: Tabu, Sessiz Sinema, Kukla veya Aramızdaki Hain. */
 import { navigate } from '../router.js';
 import { headerHTML } from '../ui.js';
 
@@ -36,6 +36,15 @@ export function renderGameSelect(view) {
             </div>
             <span class="gameselect-arrow" aria-hidden="true">→</span>
           </button>
+
+          <button type="button" class="gameselect-card game-traitor" data-select-game="traitor">
+            <span class="gameselect-icon">🕵️</span>
+            <div class="gameselect-body">
+              <b>Aramızdaki Hain</b>
+              <small>Gizli kelimeyle aranızdaki hainleri bulun.</small>
+            </div>
+            <span class="gameselect-arrow" aria-hidden="true">→</span>
+          </button>
         </div>
       </section>
     </div>`;
@@ -43,5 +52,6 @@ export function renderGameSelect(view) {
   view.querySelector('[data-select-game="tabu"]').addEventListener('click', () => navigate('setup'));
   view.querySelector('[data-select-game="charades"]').addEventListener('click', () => navigate('charadessetup'));
   view.querySelector('[data-select-game="puppet"]').addEventListener('click', () => navigate('puppetsetup'));
+  view.querySelector('[data-select-game="traitor"]').addEventListener('click', () => navigate('traitorsetup'));
   view.querySelector('[data-action="back"]').addEventListener('click', () => navigate('menu'));
 }

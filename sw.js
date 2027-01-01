@@ -1,5 +1,5 @@
 /* TabuTR – Service Worker: çevrimdışı oynanabilirlik için uygulama dosyalarını önbelleğe alır. */
-const CACHE = 'tabutr-v2.8.2';
+const CACHE = 'tabutr-v2.9.1';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './js/game.js',
   './js/charadesGame.js',
   './js/puppetGame.js',
+  './js/traitorGame.js',
   './js/timer.js',
   './js/sound.js',
   './js/router.js',
@@ -28,6 +29,7 @@ const ASSETS = [
   './js/data/wordsVeryHard.js',
   './js/data/charadesData.js',
   './js/data/puppetData.js',
+  './js/data/traitorData.js',
   './js/screens/menu.js',
   './js/screens/settings.js',
   './js/screens/wordsets.js',
@@ -43,6 +45,8 @@ const ASSETS = [
   './js/screens/puppetSetup.js',
   './js/screens/puppetPlay.js',
   './js/screens/puppetEditor.js',
+  './js/screens/traitorSetup.js',
+  './js/screens/traitorPlay.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

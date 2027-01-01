@@ -15,9 +15,12 @@ import { renderCharadesEditor } from './screens/charadesEditor.js';
 import { renderPuppetSetup } from './screens/puppetSetup.js';
 import { renderPuppetIntro, renderPuppetPlay } from './screens/puppetPlay.js';
 import { renderPuppetEditor } from './screens/puppetEditor.js';
+import { renderTraitorSetup } from './screens/traitorSetup.js';
+import { renderTraitorPlay } from './screens/traitorPlay.js';
 import { initPWA } from './pwa.js';
 import { initTheme } from './theme.js';
-import { getSettings, getCustomSets, createCustomSet } from './storage.js';
+import { getSettings, getCustomSets, createCustomSet, getActiveTraitorSession, clearActiveTraitorSession } from './storage.js';
+import { TraitorGame, TRAITOR_PHASE } from './traitorGame.js';
 import { SET_COLORS } from './config.js';
 import { decodeSetFromCode } from './share.js';
 import { confirmDialog, toast } from './ui.js';
@@ -49,10 +52,30 @@ registerScreen('puppetsetup', renderPuppetSetup);
 registerScreen('puppetintro', renderPuppetIntro);
 registerScreen('puppetplay', renderPuppetPlay);
 registerScreen('puppeteditor', renderPuppetEditor);
+registerScreen('traitorsetup', renderTraitorSetup);
+registerScreen('traitorplay', renderTraitorPlay);
 
 initTheme(() => getSettings().theme);
 initPWA();
-navigate('menu');
+
+function startInitialScreen() {
+  const hash = window.location.hash || '';
+  if (!hash.startsWith('#import=')) {
+    const snap = getActiveTraitorSession();
+    if (snap && snap.phase && snap.phase !== TRAITOR_PHASE.FINISHED) {
+      try {
+        const game = TraitorGame.fromJSON(snap);
+        navigate('traitorplay', { game });
+        return;
+      } catch {
+        clearActiveTraitorSession();
+      }
+    }
+  }
+  navigate('menu');
+}
+
+startInitialScreen();
 
 async function handleShareHash() {
   const hash = window.location.hash || '';

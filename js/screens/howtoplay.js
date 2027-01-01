@@ -1,4 +1,4 @@
-/** Nasıl Oynanır? ekranı: Tabu, Sessiz Sinema ve Kukla Modu kuralları. */
+/** Nasıl Oynanır? ekranı: Tabu, Sessiz Sinema, Kukla ve Aramızdaki Hain kuralları. */
 import { navigate } from '../router.js';
 import { headerHTML } from '../ui.js';
 
@@ -41,6 +41,48 @@ export function renderHowToPlay(view, { tab = 'tabu' } = {}) {
             <li>Kurulumda birden fazla oynanış türünü aynı anda seçerseniz kartlar karışık gelir.</li>
             <li>Tur sayısı (1–20) veya hedef puan (10–100) ile oyun bitiş modu belirlenebilir.</li>
             <li>Tüm varsayılan kelimeler, görevler ve sahneler <b>📚 Kartları Yönet</b> ekranından aranabilir, düzenlenebilir ve yeni kartlar eklenebilir.</li>
+          </ul>
+        </section>`;
+    }
+
+    if (tab === 'traitor') {
+      return `
+        <section class="card howto-card">
+          <h3 class="section-title">🕵️ Aramızdaki Hain Nedir?</h3>
+          <ul class="howto-list">
+            <li>En az <b>3 oyuncu</b> ile tek cihaz üzerinden oynanan sosyal çıkarım oyunudur.</li>
+            <li><b>Masumlar</b> aynı gizli kelimeyi (ör. <em>Kahve</em>), <b>Hainler</b> ise bu kelimeyle ilişkili farklı bir gizli kelimeyi (ör. <em>Çay</em>) alır.</li>
+            <li>Birden fazla hain varsa <b>hainler birbirini bilir</b>; masumlar ise kimin hain olduğunu bilmez.</li>
+            <li><b>🕶️ Gizli Mod (İsteğe Bağlı):</b> Açıldığında kimse Masum mu Hain mi olduğunu bilmez; herkes yalnızca kendi kelimesini görür ve hainler birbirini göremez.</li>
+          </ul>
+        </section>
+
+        <section class="card howto-card">
+          <h3 class="section-title">🤫 Gizli Kelime &amp; Konuşma Turları</h3>
+          <ul class="howto-list">
+            <li>Oyun başında telefon sırayla her oyuncuya verilir; her oyuncu yalnızca kendi rolünü ve gizli kelimesini görür.</li>
+            <li>Ardından belirlenen tur sayısı boyunca (<b>1–3 tur</b> veya rastgele) herkes sırayla kendi kelimesini doğrudan söylemeden ilişkili bir kelime veya kısa bir ipucu verir.</li>
+            <li>Amaç: Masumlar kelimeyi açık etmeden hainleri yakalamaya çalışır; hainler ise masum gibi davranarak gizlenir.</li>
+          </ul>
+        </section>
+
+        <section class="card howto-card">
+          <h3 class="section-title">🗳️ Oylama ve Eşitlik Kuralı</h3>
+          <ul class="howto-list">
+            <li>Konuşma turları tamamlandığında telefon tekrar elden ele dolaşır ve herkes gizlice <b>1 oy</b> kullanır. Kimse kendine oy veremez.</li>
+            <li>1. oylamada en çok oyu tek bir kişi alırsa o oyuncu elenir ve oyun biter.</li>
+            <li>1. oylamada en yüksek oyda <b>eşitlik</b> olursa, yalnızca eşit kalan adaylar arasında <b>sıfırdan 2. oylama</b> yapılır (1. tur oyları taşınmaz).</li>
+          </ul>
+        </section>
+
+        <section class="card howto-card">
+          <h3 class="section-title">🏆 Kazanma Koşulları</h3>
+          <ul class="howto-list">
+            <li>Elenen kişi <b>Hain</b> ise <b>Masumlar kazanır</b>; <b>Masum</b> ise <b>Hainler kazanır</b>.</li>
+            <li>2. oylamada da eşitlik olursa (2 veya daha fazla aday):
+              <br>• Eşit kalanların tamamı <b>Hain</b> ise → <b>Masumlar kazanır</b>.
+              <br>• Eşit kalanların tamamı <b>Masum</b> ise → <b>Hainler kazanır</b>.
+              <br>• Eşit kalanlar arasında hem hain hem masum varsa → kimse elenmez ve oyun <b>Berabere</b> biter.</li>
           </ul>
         </section>`;
     }
@@ -127,10 +169,11 @@ export function renderHowToPlay(view, { tab = 'tabu' } = {}) {
     view.innerHTML = `
       ${headerHTML('📖 Nasıl Oynanır?', { back: true })}
       <div class="container narrow">
-        <div class="tabs" role="tablist" aria-label="Oyun kuralları">
+        <div class="tabs howto-tabs" role="tablist" aria-label="Oyun kuralları">
           <button class="tab ${tab === 'tabu' ? 'active' : ''}" role="tab" aria-selected="${tab === 'tabu'}" type="button" data-htp-tab="tabu">🎯 Tabu</button>
           <button class="tab ${tab === 'charades' ? 'active' : ''}" role="tab" aria-selected="${tab === 'charades'}" type="button" data-htp-tab="charades">🎬 Sessiz Sinema</button>
           <button class="tab ${tab === 'puppet' ? 'active' : ''}" role="tab" aria-selected="${tab === 'puppet'}" type="button" data-htp-tab="puppet">🪆 Kukla</button>
+          <button class="tab ${tab === 'traitor' ? 'active' : ''}" role="tab" aria-selected="${tab === 'traitor'}" type="button" data-htp-tab="traitor">🕵️ Hain</button>
         </div>
 
         <div class="howto-content">${renderTabContent()}</div>
