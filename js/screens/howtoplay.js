@@ -128,9 +128,9 @@ export function renderHowToPlay(view, { tab = 'tabu' } = {}) {
       ${headerHTML('📖 Nasıl Oynanır?', { back: true })}
       <div class="container narrow">
         <div class="tabs" role="tablist" aria-label="Oyun kuralları">
-          <button class="tab ${tab === 'tabu' ? 'active' : ''}" role="tab" type="button" data-htp-tab="tabu">🎯 Tabu</button>
-          <button class="tab ${tab === 'charades' ? 'active' : ''}" role="tab" type="button" data-htp-tab="charades">🎬 Sessiz Sinema</button>
-          <button class="tab ${tab === 'puppet' ? 'active' : ''}" role="tab" type="button" data-htp-tab="puppet">🪆 Kukla</button>
+          <button class="tab ${tab === 'tabu' ? 'active' : ''}" role="tab" aria-selected="${tab === 'tabu'}" type="button" data-htp-tab="tabu">🎯 Tabu</button>
+          <button class="tab ${tab === 'charades' ? 'active' : ''}" role="tab" aria-selected="${tab === 'charades'}" type="button" data-htp-tab="charades">🎬 Sessiz Sinema</button>
+          <button class="tab ${tab === 'puppet' ? 'active' : ''}" role="tab" aria-selected="${tab === 'puppet'}" type="button" data-htp-tab="puppet">🪆 Kukla</button>
         </div>
 
         <div class="howto-content">${renderTabContent()}</div>

@@ -1,15 +1,16 @@
-# TabuTR – Türkçe Tabu ve Sessiz Sinema Oyunu
+# TabuTR – Türkçe Tabu, Sessiz Sinema ve Kukla Oyunu
 
-**TabuTR**, arkadaşlarınızla aynı ortamda oynayabileceğiniz, tamamen Türkçe, mobil uyumlu, çevrimdışı çalışabilen (PWA & Android APK) **Tabu** ve **Sessiz Sinema** oyun uygulamasıdır.
+**TabuTR**, arkadaşlarınızla aynı ortamda oynayabileceğiniz, tamamen Türkçe, mobil uyumlu, çevrimdışı çalışabilen (PWA & Android APK) **Tabu**, **Sessiz Sinema** ve **Kukla** oyun uygulamasıdır.
 
 ## Projenin Amacı
 
-Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duymadan tarayıcı veya Android cihaz üzerinden iki takım halinde **Tabu** ve **Sessiz Sinema** oynayabilmesini, farklı oyun modları ve esnek kurallarla oyunu özelleştirebilmesini, kendi kart/kelime setlerini oluşturup paylaşabilmesini ve tüm verilerini cihazlarında kalıcı olarak saklayabilmesini sağlamaktır.
+Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duymadan tarayıcı veya Android cihaz üzerinden iki takım halinde **Tabu**, **Sessiz Sinema** ve **Kukla** oynayabilmesini, farklı oyun modları ve esnek kurallarla oyunu özelleştirebilmesini, kendi kart/kelime setlerini oluşturup paylaşabilmesini ve tüm verilerini cihazlarında kalıcı olarak saklayabilmesini sağlamaktır.
 
 ## Özellikler
 
-- **Tamamen Türkçe ve Modern Arayüz:**
+- **Tamamen Türkçe ve Sade/Mat Arayüz:**
   - Açık, Koyu (**Dark Mode**) ve Sistem teması desteği (ana menüden tek dokunuşla tema geçişi).
+  - Loş ortamlarda göz yormayan düz/mat yüzeyler, ince `1px` kenarlıklar ve tek elle rahat basılan net butonlar (`Plus Jakarta Sans` + `tabular-nums`).
   - Tüm menüler, uyarılar, butonlar ve oyun akışı Türkçedir.
 - **İki Takımlı Dönüşümlü Sistem (Mavi & Kırmızı):**
   - Özelleştirilebilir takım adları ve sınırsız oyuncu ekleme/silme.
@@ -20,10 +21,14 @@ Kullanıcıların herhangi bir sunucuya veya ek kurulum adımına ihtiyaç duyma
   - **💣 Bomba Modu (Sıcak Patates):** Oyun başında takımların sabit dönüşümlü **oturma sırası** belirlenir. Her el seçilen süre aralığından (**30–60**, **60–90**, **90–120**, **30–90**, **60–120** veya **30–120 sn**) gizli bir fitille başlar; süre fitilin rastgele anlarında hızlanıp sarı ve kırmızıya döner. **DOĞRU** bilen telefonu sıradaki rakibe verir, **TABU** süreden **4 saniye yakar**, bomba kimin elinde patlarsa karşı takım **+1 puan** kazanır.
   - **🗣️ Az Kelime Modu:** Yasaklı kelime ve `TABU` butonu olmadan yalnızca hedef kelimeyi en az kelimeyle anlatma modu. Her turda anlatılacak kelime sayısı (`1–10`) seçilir, pas hakkı sınırsızdır (**+3 / +4 / +5** kelime cezası seçilebilir) ve oyun sonunda toplam en az kelime kullanan takım kazanır.
 - **🎬 Sessiz Sinema Modu:**
-  - Ana menüdeki **Oyna** ekranından **Tabu** veya **Sessiz Sinema** seçilebilir.
+  - Ana menüdeki **Oyna** ekranından **Tabu**, **Sessiz Sinema** veya **Kukla** seçilebilir.
   - **3 Oynanış Türü (tekli veya karışık):** **🎭 Klasik Sessiz Sinema** (`+1 puan`), **🕵️ Gizli Görevli** (`+1 puan` + gizli görev tamamlanırsa `+1/+2` bonus), **📖 Sahne & Hikâye Anlatma** (`+1/+2/+3` puan).
   - **Oyun İçi Kontroller:** `KONUŞTU (−1 Puan)` ihlal cezası, `PAS` (en fazla 10 pas hakkı) ve `DOĞRU` butonları.
-  - **690 Kartlık Düzenlenebilir Havuz:** 9 kategoride **450 kelime**, **120 gizli görev** ve **120 sahne/hikâye** kartı; tüm kartlar görüntülenebilir, aranabilir, düzenlenebilir, silinebilir ve yenileri eklenebilir.
+  - **1.140 Kartlık Düzenlenebilir Havuz:** 9 kategoride **900 kelime**, **120 gizli görev** ve **120 sahne/hikâye** kartı; tüm kartlar görüntülenebilir, aranabilir, düzenlenebilir, silinebilir ve yenileri eklenebilir.
+- **🪆 Kukla Modu (Yönlendir & Bil):**
+  - Her turda aktif takımdan birbirinden farklı **2 oyuncu** adil sırayla seçilir: **Yönlendirici** ekrandaki eylemi görür ve yalnızca fiziksel hareket komutları verir; **Kukla** ekrana bakmadan hareketleri uygular, kukla ve takım arkadaşları eylemi tahmin eder.
+  - **240 Kartlık Düzenlenebilir Havuz:** 6 kategoride en fazla 2–3 kelimelik eylem/olay kartları (görüntülenebilir, aranabilir, düzenlenebilir ve yeni kart eklenebilir).
+  - **Oyun İçi Kontroller:** `İHLAL` (ceza: `0 / −1 / −2`), `PAS` ve `DOĞRU (+1 Puan)` butonları.
 - **Esnek Oyun Kuralları & Altın Kartlar:**
   - **3'lü Pas Sistemi:** `Oyun Boyunca` (`0–30`), `Tur Başına` (`1–7`, her yeni turda sıfırlanır) veya `Sınırsız` pas seçeneği.
   - **Özelleştirilebilir Tabu Cezası:** `Ceza Yok (0)`, `−1 Puan` veya `−2 Puan`.
@@ -76,6 +81,7 @@ TabuTR/
 │   ├── config.js               # Sabitler, zorluk ağırlıkları ve varsayılan ayarlar
 │   ├── game.js                 # Tabu oyun motorları (TabuGame, BombGame ve MinWordsGame)
 │   ├── charadesGame.js         # Sessiz Sinema oyun motoru (CharadesGame)
+│   ├── puppetGame.js           # Kukla Modu oyun motoru (PuppetGame)
 │   ├── pwa.js                  # Service Worker kaydı ve yükleme istemi
 │   ├── router.js               # Ekran yönlendiricisi
 │   ├── share.js                # Sunucusuz set paylaşım kodlayıcı, çözücü ve pano yardımcıları
@@ -91,22 +97,27 @@ TabuTR/
 │   │   ├── wordsMedium.js      # 1.500 Orta kart
 │   │   ├── wordsHard.js        # 1.000 Zor kart
 │   │   ├── wordsVeryHard.js    # 1.000 Çok Zor kart
-│   │   └── charadesData.js     # Sessiz Sinema varsayılan havuzu (450 kelime, 120 görev, 120 sahne)
+│   │   └── charadesData.js     # Sessiz Sinema varsayılan havuzu (900 kelime, 120 görev, 120 sahne)
+│   │   └── puppetData.js       # Kukla Modu varsayılan havuzu (240 eylem/olay kartı)
 │   └── screens/
 │       ├── menu.js             # Ana menü ve çıkış ekranı
-│       ├── gameselect.js       # Tabu / Sessiz Sinema oyun seçimi ekranı
+│       ├── gameselect.js       # Tabu / Sessiz Sinema / Kukla oyun seçimi ekranı
 │       ├── setup.js            # Tabu takım, oyun modu, çoklu set ve zorluk kurulumu
 │       ├── play.js             # Klasik Tabu, Bomba, Az Kelime ve sonuç ekranları
 │       ├── charadesSetup.js    # Sessiz Sinema kurulum ve ayar ekranı
 │       ├── charadesPlay.js     # Sessiz Sinema sıra ve oyun ekranları
 │       ├── charadesEditor.js   # Sessiz Sinema kart görüntüleme/düzenleme ekranı
+│       ├── puppetSetup.js      # Kukla Modu kurulum ve ayar ekranı
+│       ├── puppetPlay.js       # Kukla Modu sıra ve oyun ekranları
+│       ├── puppetEditor.js     # Kukla Modu kart görüntüleme/düzenleme ekranı
+│       ├── howtoplay.js        # Tabu / Sessiz Sinema / Kukla Nasıl Oynanır ekranı
 │       ├── wordsets.js         # Çoklu set yönetimi, toplu ekleme, paylaşım ve bildirimler
 │       ├── settings.js         # Oyun kuralları, pas sistemi, tema ve ses ayarları
 │       ├── history.js          # Oyun geçmişi ve liderlik tablosu
 │       └── feedback.js         # Uygulama içi geri bildirim ekranı
 ├── tests/
 │   ├── index.html              # Tarayıcı içi test sayfası
-│   └── tests.js                # 171 birim ve uçtan uca arayüz testi
+│   └── tests.js                # 207 birim ve uçtan uca arayüz testi
 ├── tools/
 │   ├── build_words.py          # Kelime derleme ve doğrulama betiği
 │   ├── curate_words.py         # Kelime kürasyon betiği
@@ -133,7 +144,7 @@ python -m http.server 8000
 Ardından tarayıcınızda şu adresleri açabilirsiniz:
 
 - Uygulama: `http://localhost:8000`
-- Otomatik testler (171 test): `http://localhost:8000/tests/`
+- Otomatik testler (207 test): `http://localhost:8000/tests/`
 
 ### Node.js veya VS Code ile
 

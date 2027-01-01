@@ -1,0 +1,593 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-01T17:20:00+03:00",
+  "title": "Design System: TabuTR",
+  "extensions": {
+    "colorMeta": {
+      "arena-cobalt": {
+        "role": "primary",
+        "displayName": "Arena Kobaltı",
+        "canonical": "#2563eb",
+        "tonalRamp": [
+          "#0f2454",
+          "#17347a",
+          "#1d4ed8",
+          "#2563eb",
+          "#3b82f6",
+          "#60a5fa",
+          "#93c5fd",
+          "#eff6ff"
+        ]
+      },
+      "arena-cobalt-deep": {
+        "role": "primary",
+        "displayName": "Arena Kobaltı Derin",
+        "canonical": "#1d4ed8",
+        "tonalRamp": [
+          "#0c1d4a",
+          "#142a6b",
+          "#1e3a8a",
+          "#1d4ed8",
+          "#2563eb",
+          "#4f83f1",
+          "#93c5fd",
+          "#eff6ff"
+        ]
+      },
+      "arena-cobalt-tint": {
+        "role": "primary",
+        "displayName": "Arena Kobaltı Sis",
+        "canonical": "#eff6ff",
+        "tonalRamp": [
+          "#1e3a8a",
+          "#1d4ed8",
+          "#3b82f6",
+          "#60a5fa",
+          "#93c5fd",
+          "#bfdbfe",
+          "#dbeafe",
+          "#eff6ff"
+        ]
+      },
+      "buzzer-crimson": {
+        "role": "secondary",
+        "displayName": "Buzzer Kırmızısı",
+        "canonical": "#e11d48",
+        "tonalRamp": [
+          "#4c0519",
+          "#6b102c",
+          "#9f1239",
+          "#be123c",
+          "#e11d48",
+          "#f43f5e",
+          "#fda4af",
+          "#fff1f2"
+        ]
+      },
+      "buzzer-crimson-deep": {
+        "role": "secondary",
+        "displayName": "Buzzer Kırmızısı Derin",
+        "canonical": "#be123c",
+        "tonalRamp": [
+          "#3b0514",
+          "#5c0920",
+          "#881337",
+          "#9f1239",
+          "#be123c",
+          "#e11d48",
+          "#fb7185",
+          "#fff1f2"
+        ]
+      },
+      "buzzer-crimson-tint": {
+        "role": "secondary",
+        "displayName": "Buzzer Kırmızısı Sis",
+        "canonical": "#fff1f2",
+        "tonalRamp": [
+          "#881337",
+          "#be123c",
+          "#e11d48",
+          "#f43f5e",
+          "#fb7185",
+          "#fda4af",
+          "#fecdd3",
+          "#fff1f2"
+        ]
+      },
+      "score-emerald": {
+        "role": "tertiary",
+        "displayName": "Skor Zümrüdü",
+        "canonical": "#15803d",
+        "tonalRamp": [
+          "#052e16",
+          "#14532d",
+          "#166534",
+          "#15803d",
+          "#16a34a",
+          "#22c55e",
+          "#86efac",
+          "#dcfce7"
+        ]
+      },
+      "golden-amber": {
+        "role": "tertiary",
+        "displayName": "Altın Kart Kehribarı",
+        "canonical": "#b45309",
+        "tonalRamp": [
+          "#451a03",
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#f59e0b",
+          "#fcd34d",
+          "#fef3c7"
+        ]
+      },
+      "mystery-violet": {
+        "role": "tertiary",
+        "displayName": "Gizli Görev Moru",
+        "canonical": "#7c3aed",
+        "tonalRamp": [
+          "#2e1065",
+          "#4c1d95",
+          "#5b21b6",
+          "#6d28d9",
+          "#7c3aed",
+          "#8b5cf6",
+          "#c4b5fd",
+          "#f6f4ff"
+        ]
+      },
+      "slate-ink": {
+        "role": "neutral",
+        "displayName": "Mürekkep Laciverti",
+        "canonical": "#0f172a",
+        "tonalRamp": [
+          "#090e1a",
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0"
+        ]
+      },
+      "slate-secondary": {
+        "role": "neutral",
+        "displayName": "Kayrak İkincil",
+        "canonical": "#334155",
+        "tonalRamp": [
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#f1f5f9"
+        ]
+      },
+      "slate-muted": {
+        "role": "neutral",
+        "displayName": "Sakin Gri",
+        "canonical": "#64748b",
+        "tonalRamp": [
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "paper-canvas": {
+        "role": "neutral",
+        "displayName": "Kâğıt Zemin",
+        "canonical": "#f5f7fa",
+        "tonalRamp": [
+          "#1e293b",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#edf0f5",
+          "#f5f7fa"
+        ]
+      },
+      "card-white": {
+        "role": "neutral",
+        "displayName": "Kart Beyazı",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#f1f5f9",
+          "#f8fafc",
+          "#ffffff"
+        ]
+      },
+      "hairline-light": {
+        "role": "neutral",
+        "displayName": "İnce Çizgi (Açık)",
+        "canonical": "rgba(15, 23, 42, 0.08)",
+        "tonalRamp": [
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0"
+        ]
+      },
+      "midnight-stage": {
+        "role": "neutral",
+        "displayName": "Gece Sahnesi",
+        "canonical": "#0b1120",
+        "tonalRamp": [
+          "#060a14",
+          "#0b1120",
+          "#121a2b",
+          "#1a2438",
+          "#334155",
+          "#475569",
+          "#94a3b8",
+          "#e2e8f0"
+        ]
+      },
+      "night-card": {
+        "role": "neutral",
+        "displayName": "Gece Kartı",
+        "canonical": "#121a2b",
+        "tonalRamp": [
+          "#0b1120",
+          "#121a2b",
+          "#1a2438",
+          "#243047",
+          "#334155",
+          "#475569",
+          "#94a3b8",
+          "#cbd5e1"
+        ]
+      },
+      "night-control": {
+        "role": "neutral",
+        "displayName": "Gece Kontrol",
+        "canonical": "#1a2438",
+        "tonalRamp": [
+          "#0f172a",
+          "#121a2b",
+          "#1a2438",
+          "#243047",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#e2e8f0"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Gece Mürekkebi",
+        "canonical": "#f1f5f9",
+        "tonalRamp": [
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#f1f5f9"
+        ]
+      },
+      "night-muted": {
+        "role": "neutral",
+        "displayName": "Gece Soluk",
+        "canonical": "#94a3b8",
+        "tonalRamp": [
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#f8fafc"
+        ]
+      },
+      "hairline-dark": {
+        "role": "neutral",
+        "displayName": "İnce Çizgi (Koyu)",
+        "canonical": "rgba(148, 163, 184, 0.14)",
+        "tonalRamp": [
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#e2e8f0"
+        ]
+      },
+      "focus-sky": {
+        "role": "primary",
+        "displayName": "Odak Gökyüzü",
+        "canonical": "#93c5fd",
+        "tonalRamp": [
+          "#1e3a8a",
+          "#1d4ed8",
+          "#2563eb",
+          "#3b82f6",
+          "#60a5fa",
+          "#93c5fd",
+          "#bfdbfe",
+          "#eff6ff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Main menu TabuTR wordmark and turn-intro player callout."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Uppercase target word atop active play cards and game-end winner title."
+      },
+      "timer-score": {
+        "displayName": "Timer & Score",
+        "purpose": "Tabular-nums countdown digits, live scoreboard, and final match scores."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sticky topbar headings, modal titles, game-select titles, and set headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "General descriptions, rules lists, modal copy, and card list text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Section kickers, difficulty badges, pill counters, and compact metadata."
+      },
+      "mono-code": {
+        "displayName": "Monospace Code",
+        "purpose": "Serverless T2:/T1: share payloads and bulk-import format snippets."
+      }
+    },
+    "shadows": [
+      {
+        "name": "subtle-surface-light",
+        "value": "0 1px 2px rgba(15, 23, 42, 0.04)",
+        "purpose": "Quiet Light Mode separation for cards, active play card, secondary buttons, and action buttons."
+      },
+      {
+        "name": "overlay-lift-light",
+        "value": "0 8px 24px rgba(15, 23, 42, 0.08)",
+        "purpose": "Floating Light Mode modals, turn-over sheets, and toasts."
+      },
+      {
+        "name": "subtle-surface-dark",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.25)",
+        "purpose": "Dark Mode subtle depth paired with 1px hairline border."
+      },
+      {
+        "name": "overlay-lift-dark",
+        "value": "0 10px 28px rgba(0, 0, 0, 0.36)",
+        "purpose": "Floating Dark Mode modals, turn-over sheets, and toasts."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 3px #93c5fd",
+        "purpose": "Keyboard :focus-visible outline (2px offset) across interactive controls."
+      }
+    ],
+    "motion": [
+      {
+        "name": "screen-enter",
+        "value": "fadeIn 0.16s cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Quiet vertical fade-in (4px rise) when switching screens."
+      },
+      {
+        "name": "card-swap",
+        "value": "cardIn 0.15s cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Instant, calm fade entry (4px rise, no scale bounce) for drawn play cards."
+      },
+      {
+        "name": "button-press",
+        "value": "transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease",
+        "purpose": "Subtle scale(0.98) press feedback without vertical drop ledges."
+      },
+      {
+        "name": "urgent-pulse",
+        "value": "pulse 1s ease-in-out infinite",
+        "purpose": "Gentle 1.05 scale pulse and 3px inset edge warning during last 10 seconds."
+      },
+      {
+        "name": "bomb-beat",
+        "value": "bombBeat 1s ease-in-out infinite",
+        "purpose": "Restrained 1.08 heartbeat accelerating to 0.55s urgent and 0.28s critical."
+      },
+      {
+        "name": "trophy-pop",
+        "value": "pop 0.28s cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Clean end-of-game trophy reveal without bounce overshoot."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "@media (prefers-reduced-motion: reduce) animation: none; transition: none;",
+        "purpose": "Disables motion globally when requested by the OS."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "xs-narrow",
+        "value": "360px"
+      },
+      {
+        "name": "mobile-compact",
+        "value": "420px"
+      },
+      {
+        "name": "modal-sheet",
+        "value": "520px"
+      },
+      {
+        "name": "short-mobile",
+        "value": "600px (max-height: 700px)"
+      },
+      {
+        "name": "narrow-container",
+        "value": "680px"
+      },
+      {
+        "name": "desktop-play-cap",
+        "value": "900px"
+      },
+      {
+        "name": "max-container",
+        "value": "980px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Play CTA Button",
+      "kind": "button",
+      "refersTo": "button-play",
+      "description": "Solid matte cobalt Play CTA used on the dark main-menu stage.",
+      "html": "<button class=\"ds-btn-play\" type=\"button\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 5v14l11-7z\"/></svg>Oyna</button>",
+      "css": ".ds-btn-play { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 12px 26px; border: 1px solid transparent; border-radius: 14px; background: #2563eb; color: #ffffff; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 1.08rem; font-weight: 700; cursor: pointer; transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease; } .ds-btn-play:hover { background: #1d4ed8; } .ds-btn-play:active { transform: scale(0.98); } .ds-btn-play:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Flat primary action button for forms, setup confirmation, and dialogs.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Oyunu Başlat</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 10px 18px; border: 1px solid transparent; border-radius: 12px; background: #0f172a; color: #ffffff; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 0.96rem; font-weight: 700; cursor: pointer; transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease; } .ds-btn-primary:hover { background: #1e293b; } .ds-btn-primary:active { transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Matte bordered button with hairline outline for cancel and secondary actions.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Vazgeç</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; padding: 10px 18px; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 12px; background: #ffffff; color: #0f172a; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 0.96rem; font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); cursor: pointer; transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease, border-color 0.15s ease; } .ds-btn-secondary:hover { background: #f8fafc; border-color: rgba(15, 23, 42, 0.18); } .ds-btn-secondary:active { transform: scale(0.98); } .ds-btn-secondary:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }"
+    },
+    {
+      "name": "Matte Gameplay Action Bar",
+      "kind": "button",
+      "refersTo": "button-correct",
+      "description": "Flat matte three-column thumb pads without 3D ledges for timed gameplay.",
+      "html": "<div class=\"ds-actions\"><button class=\"ds-act ds-act-taboo\" type=\"button\">TABU<small>−1 Puan</small></button><button class=\"ds-act ds-act-pass\" type=\"button\">PAS<small>3 Hak</small></button><button class=\"ds-act ds-act-correct\" type=\"button\">DOĞRU<small>+1 Puan</small></button></div>",
+      "css": ".ds-actions { display: grid; grid-template-columns: 1fr 0.85fr 1fr; gap: 10px; max-width: 560px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; } .ds-act { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; color: #ffffff; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.02em; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); cursor: pointer; transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease; } .ds-act small { font-size: 0.74rem; font-weight: 500; opacity: 0.88; } .ds-act-taboo { background: #e11d48; } .ds-act-taboo:hover { background: #be123c; } .ds-act-pass { background: #b45309; } .ds-act-pass:hover { background: #92400e; } .ds-act-correct { background: #15803d; } .ds-act-correct:hover { background: #166534; } .ds-act:active { transform: scale(0.98); filter: brightness(0.94); } .ds-act:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }"
+    },
+    {
+      "name": "Tabu Play Card",
+      "kind": "card",
+      "refersTo": "tabu-card",
+      "description": "Calm matte active play card pairing a solid team header band over five forbidden words.",
+      "html": "<article class=\"ds-tabu-card\"><div class=\"ds-tabu-top\"><span class=\"ds-diff-pill\">Orta</span><button class=\"ds-report-pill\" type=\"button\">Bildir</button></div><div class=\"ds-tabu-word\">PUSULA</div><ul class=\"ds-tabu-list\"><li>Yön</li><li>Kuzey</li><li>İğne</li><li>Harita</li><li>Mıknatıs</li></ul></article>",
+      "css": ".ds-tabu-card { position: relative; max-width: 420px; background: #ffffff; border: 1.5px solid rgba(37, 99, 235, 0.3); border-radius: 20px; overflow: hidden; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; } .ds-tabu-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: center; } .ds-diff-pill { padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; color: #ffffff; background: rgba(15, 23, 42, 0.24); border: 1px solid rgba(255, 255, 255, 0.16); } .ds-report-pill { padding: 5px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; color: #ffffff; background: rgba(15, 23, 42, 0.24); border: 1px solid rgba(255, 255, 255, 0.16); cursor: pointer; } .ds-report-pill:hover { background: rgba(15, 23, 42, 0.36); } .ds-report-pill:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; } .ds-tabu-word { background: #2563eb; color: #ffffff; text-align: center; font-size: 2rem; font-weight: 800; letter-spacing: 0.01em; padding: 48px 18px 26px; text-transform: uppercase; } .ds-tabu-list { list-style: none; margin: 0; padding: 12px 20px 18px; } .ds-tabu-list li { text-align: center; font-size: 1.15rem; font-weight: 600; color: #0f172a; padding: 10px 0; border-bottom: 1px solid rgba(15, 23, 42, 0.08); } .ds-tabu-list li:last-child { border-bottom: none; }"
+    },
+    {
+      "name": "Standard Surface Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat matte card container with 1px hairline border used across setup and settings.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-card-head\"><span class=\"ds-kicker\">OYUN AYARLARI</span><span class=\"ds-badge-ok\">Hazır</span></div><h3 class=\"ds-card-title\">Klasik Tabu</h3><p class=\"ds-card-copy\">İki takım, dönüşümlü anlatıcı ve esnek pas kurallarıyla hızlı başlangıç.</p></section>",
+      "css": ".ds-card { max-width: 420px; background: #ffffff; color: #0f172a; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 16px; padding: 20px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; } .ds-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; } .ds-kicker { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; color: #64748b; } .ds-badge-ok { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: #dcfce7; color: #166534; } .ds-card-title { margin: 0 0 6px; font-size: 1.08rem; font-weight: 700; } .ds-card-copy { margin: 0; font-size: 0.96rem; line-height: 1.45; color: #334155; }"
+    },
+    {
+      "name": "Difficulty Chips & Segmented Control",
+      "kind": "chip",
+      "refersTo": "chip-difficulty",
+      "description": "Flat pill difficulty toggles paired with a clean segmented rule switcher.",
+      "html": "<div class=\"ds-chip-group\"><div class=\"ds-chip-row\"><button class=\"ds-chip ds-easy\" type=\"button\">Kolay</button><button class=\"ds-chip ds-medium\" type=\"button\">Orta</button><button class=\"ds-chip\" type=\"button\">Zor</button><button class=\"ds-chip ds-vhard\" type=\"button\">Çok Zor</button></div><div class=\"ds-seg-track\"><button class=\"ds-seg ds-seg-active\" type=\"button\">Tur Sayısı</button><button class=\"ds-seg\" type=\"button\">Hedef Puan</button></div></div>",
+      "css": ".ds-chip-group { display: flex; flex-direction: column; gap: 12px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; max-width: 420px; } .ds-chip-row { display: flex; flex-wrap: wrap; gap: 8px; } .ds-chip { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(15, 23, 42, 0.08); background: #f5f7fa; color: #334155; font-size: 0.86rem; font-weight: 600; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; } .ds-chip:hover { background: #ffffff; border-color: rgba(15, 23, 42, 0.22); } .ds-chip:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; } .ds-easy { background: #15803d; border-color: #15803d; color: #ffffff; } .ds-medium { background: #2563eb; border-color: #2563eb; color: #ffffff; } .ds-vhard { background: #7c3aed; border-color: #7c3aed; color: #ffffff; } .ds-seg-track { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #edf0f5; } .ds-seg { flex: 1; min-height: 44px; padding: 6px 10px; border: none; border-radius: 9px; background: transparent; color: #334155; font-size: 0.92rem; font-weight: 600; cursor: pointer; } .ds-seg-active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); } .ds-seg:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }"
+    },
+    {
+      "name": "Form Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "44px touch-height form input with 1px border, cobalt focus state, and crimson invalid state.",
+      "html": "<div class=\"ds-form\"><label class=\"ds-field\"><span>Ana Kelime</span><input class=\"ds-input\" type=\"text\" value=\"Pusula\" /></label><label class=\"ds-field\"><span>Yasaklı Kelime (Hatalı)</span><input class=\"ds-input ds-invalid\" type=\"text\" value=\"\" placeholder=\"Bu alan boş bırakılamaz\" /></label></div>",
+      "css": ".ds-form { display: flex; flex-direction: column; gap: 12px; max-width: 380px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; } .ds-field { display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; font-weight: 600; color: #0f172a; } .ds-input { min-height: 44px; padding: 9px 12px; border: 1px solid rgba(15, 23, 42, 0.14); border-radius: 10px; background: #ffffff; color: #0f172a; font-size: 0.96rem; font-weight: 500; outline: none; transition: border-color 0.15s ease; } .ds-input:focus { border-color: #2563eb; } .ds-invalid { border-color: #e11d48; background: #fff7f7; }"
+    },
+    {
+      "name": "Sticky Topbar Navigation",
+      "kind": "nav",
+      "refersTo": "topbar",
+      "description": "Matte three-column sticky topbar with 1px bottom border and no blur overhead.",
+      "html": "<header class=\"ds-topbar\"><button class=\"ds-back\" type=\"button\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 18l-6-6 6-6\"/></svg>Geri</button><h1 class=\"ds-topbar-title\">Oyun Ayarları</h1><div class=\"ds-topbar-extra\"></div></header>",
+      "css": ".ds-topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; max-width: 520px; padding: 8px 14px; background: rgba(245, 247, 250, 0.94); border-bottom: 1px solid rgba(15, 23, 42, 0.08); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #0f172a; } .ds-back { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 6px 10px; border: none; border-radius: 10px; background: transparent; color: #334155; font-size: 0.92rem; font-weight: 600; cursor: pointer; } .ds-back:hover { background: rgba(15, 23, 42, 0.05); } .ds-back:active { transform: scale(0.98); } .ds-back:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; } .ds-topbar-title { margin: 0; font-size: 1.08rem; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Masaüstü Parti Arenası",
+    "overview": "TabuTR is designed as a calm, modern tabletop party arena for a single shared smartphone. Following a deliberate `/impeccable quieter` refinement, all decorative gradients, colored glows, heavy drop shadows, frosted blurs, thick one-sided accent bars, and 3D push-button ledges were stripped away in favor of flat matte surfaces, crisp `1px` hairlines, generous breathing room, and clear typographic hierarchy.\n\nEvery visual choice prioritizes speed under a countdown clock and comfort across real living rooms, cafes, and dimly lit spaces. The dark main-menu stage (`#0b1120`) and deep matte team handoff screens (`#172554`, `#6b102c`) anchor the competitive atmosphere without spotlight glare, while setup and active play cards stay uncluttered and effortlessly readable at a single glance.\n\nVisual discipline is just as important as energy. TabuTR deliberately rejects childish or cartoonish game clutter, over-saturated neon glare that fatigues eyes in dim rooms, slow decorative animations that delay turns, and heavy multi-layer GPU effects that bog down entry-level Android hardware.",
+    "keyCharacteristics": [
+      "Flat, matte surfaces framed by crisp `1px` hairlines instead of layered shadows, gradients, or blurs.",
+      "Instant-read team contrast (`#2563eb` Mavi vs `#e11d48` Kırmızı) and semantic action buttons (`DOĞRU`, `TABU`, `PAS`) with zero 3D ledge bulk.",
+      "Full Light and Dark theme parity with gentle tonal surface stepping (`#0b1120` → `#121a2b` → `#1a2438`).",
+      "`Plus Jakarta Sans` with `tabular-nums` timers/scores, subtle `0.15s–0.16s` transitions, and `44px–68px` thumb-friendly controls tuned for budget Android devices."
+    ],
+    "rules": [
+      {
+        "name": "The Team Stage Rule",
+        "body": "During active gameplay and turn handoffs, `--team` binds exclusively to the active side (`#2563eb` or `#e11d48`) and colors the card header, subtle card border, timer ring, and active scoreboard highlight together. Never mix opposing team colors inside the same play card; reserve `#15803d`, `#b45309`, and `#e11d48` at the bottom exclusively for the three gameplay actions.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Action Rule",
+        "body": "Green (`#15803d`) always means score/confirm, crimson (`#e11d48`) always means foul/taboo/danger, and amber (`#b45309`) always means pass/bonus/caution. Do not repurpose these three hues for decorative chrome or unrelated status tags.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dim-Room Contrast Rule",
+        "body": "Dark Mode surfaces step gently from `#0b1120` (canvas) to `#121a2b` (card) to `#1a2438` (interactive control) with soft off-white ink (`#f1f5f9`) rather than pure `#000000` + `#ffffff` glare. Every text-surface pair must remain instantly scannable at arm's length in a low-light room.",
+        "section": "colors"
+      },
+      {
+        "name": "The Flat Matte Depth Rule",
+        "body": "Never add multi-layer shadows, colored glows, radial background gradients, frosted `backdrop-filter` chrome, or 3D `0 6px 0` push-button ledges. Separate surfaces with tonal steps (`#f5f7fa` / `#ffffff` or `#0b1120` / `#121a2b` / `#1a2438`) and crisp `1px` borders; communicate press feedback with a gentle `scale(0.98)` compression.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Dark-Room Elevation Rule",
+        "body": "In Dark Mode (`[data-theme=\"dark\"]`), never rely on drop shadows alone to separate stacked surfaces. Pair `--shadow` with explicit surface tonal steps (`#0b1120` → `#121a2b` → `#1a2438`) and `1px` `rgba(148, 163, 184, 0.14)` borders so card boundaries stay crisp on budget OLED and LCD screens.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep every interactive button, chip, segment, and input at `min-height: 44px` or taller (`58px`–`68px` for in-round action buttons) with `touch-action: manipulation` so single-handed thumb play never misfires.",
+      "Do apply `font-variant-numeric: tabular-nums` to all timers, scores, word counters, steppers, and character counters so live updates never jitter.",
+      "Do maintain flat matte surfaces with crisp `1px` borders and gentle tonal steps (`#f5f7fa` / `#ffffff` in Light Mode; `#0b1120` / `#121a2b` / `#1a2438` in Dark Mode).",
+      "Do preserve `env(safe-area-inset-top)` and `env(safe-area-inset-bottom)` padding and `@media (prefers-reduced-motion: reduce)` across all screens.",
+      "Do pair visual, audio, and haptic cues during timed play (e.g., `#e11d48` slim warning ring + `3px` `.warning-edge` + sound/vibration) so turns remain clear in noisy rooms."
+    ],
+    "donts": [
+      "Don't reintroduce multi-layer shadows, colored glows, radial background gradients, frosted `backdrop-filter` chrome, or thick one-sided accent bars.",
+      "Don't bring back `0 6px 0` 3D push-button ledges on action buttons; use flat matte fills with subtle `scale(0.98)` press feedback.",
+      "Don't slow down screen transitions or card swaps beyond `0.16s`—players under a 30–120s timer need instant word visibility.",
+      "Don't mix Blue (`#2563eb`) and Red (`#e11d48`) team styling inside a single team's active play card, or reuse semantic green/amber/crimson action colors for unrelated decorative elements.",
+      "Don't let active play cards or answer button rows exceed `560px` on desktop viewports (`>= 900px`) or force vertical scrolling on `max-height: 700px` mobile screens during a round."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "fc60e10822906b74dfe937e8c96cf821f59b912d2370f9ebf9772a7ea6f92017"
+  }
+}

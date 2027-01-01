@@ -196,8 +196,8 @@ export function renderHistory(view, { tab = 'games' } = {}) {
     ${headerHTML('Oyun Geçmişi')}
     <div class="container narrow">
       <div class="tabs" role="tablist">
-        <button class="tab ${tab === 'games' ? 'active' : ''}" role="tab" type="button" data-history-tab="games">🏆 Oyunlar (${history.length})</button>
-        <button class="tab ${tab === 'leaderboard' ? 'active' : ''}" role="tab" type="button" data-history-tab="leaderboard">📊 Liderlik Tablosu</button>
+        <button class="tab ${tab === 'games' ? 'active' : ''}" role="tab" aria-selected="${tab === 'games'}" type="button" data-history-tab="games">🏆 Oyunlar (${history.length})</button>
+        <button class="tab ${tab === 'leaderboard' ? 'active' : ''}" role="tab" aria-selected="${tab === 'leaderboard'}" type="button" data-history-tab="leaderboard">📊 Liderlik Tablosu</button>
       </div>
 
       ${tab === 'leaderboard' ? renderLeaderboardHTML(history) : (history.length ? `
