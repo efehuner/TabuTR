@@ -71,6 +71,8 @@ function normalizePairs(pairs) {
     if (!normalWord || !traitorWord || normalWord === traitorWord) continue;
     result.push({
       pairId: String(p.id || p.pairId || `pair-${i + 1}`),
+      groupId: p.groupId ? String(p.groupId).trim() : null,
+      groupName: p.groupName ? String(p.groupName).trim() : null,
       setId: String(p.setId || 'default'),
       setName: String(p.setName || 'Genel'),
       normalWord,
@@ -78,6 +80,162 @@ function normalizePairs(pairs) {
     });
   }
   return result;
+}
+
+function normalizeGroups(groups) {
+  if (!Array.isArray(groups)) return [];
+  const result = [];
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
+    if (!g || typeof g !== 'object') continue;
+    const rawWords = Array.isArray(g.words) ? g.words : [];
+    const seenNorm = new Set();
+    const words = [];
+    for (const raw of rawWords) {
+      const w = String(raw ?? '').trim();
+      if (!w) continue;
+      const key = w.toLocaleLowerCase('tr-TR');
+      if (seenNorm.has(key)) continue;
+      seenNorm.add(key);
+      words.push(w);
+    }
+    if (words.length < 2) continue;
+    const id = String(g.id || '').trim() || `grp-${i + 1}`;
+    const name = String(g.name || g.groupName || '').trim() || `Grup ${i + 1}`;
+    result.push({
+      id,
+      name,
+      words,
+      setId: String(g.setId || 'default'),
+      setName: String(g.setName || 'Genel'),
+      fixedDirection: Boolean(g.fixedDirection),
+    });
+  }
+  return result;
+}
+
+function canonicalUnorderedPairKey(groupId, a, b) {
+  const sorted = [a, b].sort((x, y) => x.localeCompare(y, 'tr-TR'));
+  return `${groupId}::${sorted.join('|')}`;
+}
+
+function canonicalOrderedPairKey(groupId, normal, traitor) {
+  return `${groupId}::${normal}->${traitor}`;
+}
+
+function listGroupUnorderedPairs(group) {
+  const list = [];
+  for (let i = 0; i < group.words.length; i++) {
+    for (let j = i + 1; j < group.words.length; j++) {
+      const w1 = group.words[i];
+      const w2 = group.words[j];
+      list.push({
+        w1,
+        w2,
+        pairId: canonicalUnorderedPairKey(group.id, w1, w2),
+      });
+    }
+  }
+  return list;
+}
+
+function listGroupOrderedPairs(group) {
+  const list = [];
+  for (let i = 0; i < group.words.length; i++) {
+    for (let j = 0; j < group.words.length; j++) {
+      if (i === j) continue;
+      if (group.fixedDirection && i > j) continue;
+      const normalWord = group.words[i];
+      const traitorWord = group.words[j];
+      list.push({
+        normalWord,
+        traitorWord,
+        pairId: canonicalUnorderedPairKey(group.id, normalWord, traitorWord),
+        orderedPairId: canonicalOrderedPairKey(group.id, normalWord, traitorWord),
+      });
+    }
+  }
+  return list;
+}
+
+function pickWordDataFromGroups(normalizedGroups, seenPairIds, seenGroupIds, rng) {
+  const seenPairSet = new Set(Array.isArray(seenPairIds) ? seenPairIds.map(String) : []);
+  const seenGroupList = Array.isArray(seenGroupIds)
+    ? seenGroupIds.map((id) => String(id ?? '').trim()).filter(Boolean)
+    : [];
+  const seenGroupSet = new Set(seenGroupList);
+  const lastSeenGroupId = seenGroupList.length > 0 ? seenGroupList[seenGroupList.length - 1] : null;
+
+  const entries = normalizedGroups.map((group) => {
+    const allUnordered = listGroupUnorderedPairs(group);
+    const unseenUnordered = allUnordered.filter((p) => !seenPairSet.has(p.pairId));
+    return { group, allUnordered, unseenUnordered };
+  });
+
+  const buildWordData = (group, normalWord, traitorWord) => ({
+    pairId: canonicalUnorderedPairKey(group.id, normalWord, traitorWord),
+    orderedPairId: canonicalOrderedPairKey(group.id, normalWord, traitorWord),
+    groupId: group.id,
+    groupName: group.name,
+    setId: group.setId,
+    setName: group.setName,
+    normalWord,
+    traitorWord,
+  });
+
+  const pickPairWithDirection = (group, candidate) => {
+    const flip = !group.fixedDirection && safeRand(rng) >= 0.5;
+    const normalWord = flip ? candidate.w2 : candidate.w1;
+    const traitorWord = flip ? candidate.w1 : candidate.w2;
+    return buildWordData(group, normalWord, traitorWord);
+  };
+
+  // Katman 1: Görülmemiş grup + görülmemiş sırasız çift
+  const tier1 = entries.filter((e) => !seenGroupSet.has(e.group.id) && e.unseenUnordered.length > 0);
+  if (tier1.length > 0) {
+    const chosenEntry = tier1[Math.floor(safeRand(rng) * tier1.length)];
+    const chosenPair = chosenEntry.unseenUnordered[Math.floor(safeRand(rng) * chosenEntry.unseenUnordered.length)];
+    return pickPairWithDirection(chosenEntry.group, chosenPair);
+  }
+
+  // Katman 2: Tüm gruplar oynandı — herhangi bir gruptan görülmemiş sırasız çift (en son gruba tekrar düşmekten kaçınır)
+  const tier2All = entries.filter((e) => e.unseenUnordered.length > 0);
+  if (tier2All.length > 0) {
+    const nonRecent = lastSeenGroupId
+      ? tier2All.filter((e) => e.group.id !== lastSeenGroupId)
+      : tier2All;
+    const tier2 = nonRecent.length > 0 ? nonRecent : tier2All;
+    const chosenEntry = tier2[Math.floor(safeRand(rng) * tier2.length)];
+    const chosenPair = chosenEntry.unseenUnordered[Math.floor(safeRand(rng) * chosenEntry.unseenUnordered.length)];
+    return pickPairWithDirection(chosenEntry.group, chosenPair);
+  }
+
+  // Katman 3: Tüm sırasız çiftler tükendi — görülmemiş sıralı yön veya tam döngü yedeği
+  const tier3Groups = entries
+    .map((e) => ({
+      group: e.group,
+      unseenOrdered: listGroupOrderedPairs(e.group).filter((p) => !seenPairSet.has(p.orderedPairId)),
+    }))
+    .filter((e) => e.unseenOrdered.length > 0);
+
+  if (tier3Groups.length > 0) {
+    const nonRecent = lastSeenGroupId
+      ? tier3Groups.filter((e) => e.group.id !== lastSeenGroupId)
+      : tier3Groups;
+    const pool = nonRecent.length > 0 ? nonRecent : tier3Groups;
+    const chosenEntry = pool[Math.floor(safeRand(rng) * pool.length)];
+    const chosenOrdered = chosenEntry.unseenOrdered[Math.floor(safeRand(rng) * chosenEntry.unseenOrdered.length)];
+    return buildWordData(chosenEntry.group, chosenOrdered.normalWord, chosenOrdered.traitorWord);
+  }
+
+  const nonRecentFallback = lastSeenGroupId
+    ? normalizedGroups.filter((g) => g.id !== lastSeenGroupId)
+    : normalizedGroups;
+  const fallbackGroups = nonRecentFallback.length > 0 ? nonRecentFallback : normalizedGroups;
+  const chosenGroup = fallbackGroups[Math.floor(safeRand(rng) * fallbackGroups.length)];
+  const allOrdered = listGroupOrderedPairs(chosenGroup);
+  const chosenOrdered = allOrdered[Math.floor(safeRand(rng) * allOrdered.length)];
+  return buildWordData(chosenGroup, chosenOrdered.normalWord, chosenOrdered.traitorWord);
 }
 
 /**
@@ -109,6 +267,7 @@ export function validateTraitorSetup({
   roundMode = 'random',
   wordRounds = 2,
   pairs,
+  groups,
 } = {}) {
   const cleanPlayers = normalizePlayers(players);
   const playerCount = cleanPlayers.length;
@@ -168,11 +327,12 @@ export function validateTraitorSetup({
     }
   }
 
+  const validGroups = normalizeGroups(groups);
   const validPairs = normalizePairs(pairs);
-  if (validPairs.length < 1) {
+  if (validGroups.length < 1 && validPairs.length < 1) {
     return {
       ok: false,
-      error: 'Oyunu başlatmak için en az 1 kelime çifti seçilmelidir.',
+      error: 'Oyunu başlatmak için en az 1 kelime grubu veya kelime çifti seçilmelidir.',
       maxTraitors,
     };
   }
@@ -231,8 +391,10 @@ export function pickWordRounds({
 export class TraitorGame {
   constructor({
     players,
-    pairs,
+    groups = [],
+    pairs = [],
     seenPairIds = [],
+    seenGroupIds = [],
     traitorMode = 'random',
     traitorCount = 1,
     roundMode = 'random',
@@ -256,6 +418,7 @@ export class TraitorGame {
       roundMode,
       wordRounds,
       pairs,
+      groups,
     });
     if (!validation.ok) {
       throw new Error(validation.error);
@@ -291,19 +454,27 @@ export class TraitorGame {
       this.roles[p.id] = traitorIdSet.has(p.id) ? TRAITOR_ROLE.TRAITOR : TRAITOR_ROLE.INNOCENT;
     }
 
-    // Kelime çifti seçimi: görülmemiş çiftlere öncelik verilir, havuz biterse tüm havuzdan seçilir.
-    const normalizedPairs = normalizePairs(pairs);
-    const seenSet = new Set(Array.isArray(seenPairIds) ? seenPairIds.map(String) : []);
-    const unseenPairs = normalizedPairs.filter((p) => !seenSet.has(p.pairId));
-    const pool = unseenPairs.length > 0 ? unseenPairs : normalizedPairs;
-    const pickedPair = pool[Math.floor(safeRand(this.rng) * pool.length)];
-    this.wordData = {
-      pairId: pickedPair.pairId,
-      setId: pickedPair.setId,
-      setName: pickedPair.setName,
-      normalWord: pickedPair.normalWord,
-      traitorWord: pickedPair.traitorWord,
-    };
+    // Kelime seçimi: grup tabanlı dinamik seçim (öncelikli) veya geriye dönük çift seçimi.
+    const normalizedGroups = normalizeGroups(groups);
+    if (normalizedGroups.length > 0) {
+      this.wordData = pickWordDataFromGroups(normalizedGroups, seenPairIds, seenGroupIds, this.rng);
+    } else {
+      const normalizedPairs = normalizePairs(pairs);
+      const seenSet = new Set(Array.isArray(seenPairIds) ? seenPairIds.map(String) : []);
+      const unseenPairs = normalizedPairs.filter((p) => !seenSet.has(p.pairId));
+      const pool = unseenPairs.length > 0 ? unseenPairs : normalizedPairs;
+      const pickedPair = pool[Math.floor(safeRand(this.rng) * pool.length)];
+      this.wordData = {
+        pairId: pickedPair.pairId,
+        orderedPairId: pickedPair.pairId,
+        groupId: pickedPair.groupId || null,
+        groupName: pickedPair.groupName || null,
+        setId: pickedPair.setId,
+        setName: pickedPair.setName,
+        normalWord: pickedPair.normalWord,
+        traitorWord: pickedPair.traitorWord,
+      };
+    }
 
     this.speaking = {
       currentRound: 1,
@@ -496,6 +667,9 @@ export class TraitorGame {
       reason,
       wordInfo: {
         pairId: this.wordData.pairId,
+        orderedPairId: this.wordData.orderedPairId || this.wordData.pairId,
+        groupId: this.wordData.groupId || null,
+        groupName: this.wordData.groupName || null,
         setId: this.wordData.setId,
         setName: this.wordData.setName,
         normalWord: this.wordData.normalWord,
@@ -514,6 +688,11 @@ export class TraitorGame {
   /** Bu oyunda seçilen kelime çiftinin kimliğini (görüldü kaydı için) döndürür. */
   getUsedPairId() {
     return this.wordData.pairId;
+  }
+
+  /** Bu oyunda seçilen kelime grubunun kimliğini (görüldü kaydı için) döndürür. */
+  getUsedGroupId() {
+    return this.wordData.groupId || null;
   }
 
   /**
@@ -941,6 +1120,9 @@ export class TraitorGame {
     }
     const wordData = {
       pairId: String(wd.pairId || 'pair'),
+      orderedPairId: String(wd.orderedPairId || wd.pairId || 'pair'),
+      groupId: wd.groupId ? String(wd.groupId).trim() : null,
+      groupName: wd.groupName ? String(wd.groupName).trim() : null,
       setId: String(wd.setId || 'default'),
       setName: String(wd.setName || 'Genel'),
       normalWord: String(wd.normalWord).trim(),

@@ -1,4 +1,4 @@
-/** Nasıl Oynanır? ekranı: Tabu, Sessiz Sinema, Kukla ve Aramızdaki Hain kuralları. */
+/** Nasıl Oynanır? ekranı: Tabu, Sessiz Sinema, Kukla, Aramızdaki Hain ve Kim Yapar? kuralları. */
 import { navigate } from '../router.js';
 import { headerHTML } from '../ui.js';
 
@@ -51,7 +51,8 @@ export function renderHowToPlay(view, { tab = 'tabu' } = {}) {
           <h3 class="section-title">🕵️ Aramızdaki Hain Nedir?</h3>
           <ul class="howto-list">
             <li>En az <b>3 oyuncu</b> ile tek cihaz üzerinden oynanan sosyal çıkarım oyunudur.</li>
-            <li><b>Masumlar</b> aynı gizli kelimeyi (ör. <em>Kahve</em>), <b>Hainler</b> ise bu kelimeyle ilişkili farklı bir gizli kelimeyi (ör. <em>Çay</em>) alır.</li>
+            <li><b>Masumlar</b> aynı gizli kelimeyi, <b>Hainler</b> ise aynı gruptan ilişkili farklı bir gizli kelimeyi alır.</li>
+            <li>Her kelime seti birbiriyle yakın <b>kelime gruplarından</b> oluşur (ör. <em>Su Kütleleri: Okyanus, Deniz, Göl, Nehir…</em>). Oyun her elde bir gruptan rastgele iki farklı kelime seçerek tekrarları önler.</li>
             <li>Birden fazla hain varsa <b>hainler birbirini bilir</b>; masumlar ise kimin hain olduğunu bilmez.</li>
             <li><b>🕶️ Gizli Mod (İsteğe Bağlı):</b> Açıldığında kimse Masum mu Hain mi olduğunu bilmez; herkes yalnızca kendi kelimesini görür ve hainler birbirini göremez.</li>
           </ul>
@@ -83,6 +84,43 @@ export function renderHowToPlay(view, { tab = 'tabu' } = {}) {
               <br>• Eşit kalanların tamamı <b>Hain</b> ise → <b>Masumlar kazanır</b>.
               <br>• Eşit kalanların tamamı <b>Masum</b> ise → <b>Hainler kazanır</b>.
               <br>• Eşit kalanlar arasında hem hain hem masum varsa → kimse elenmez ve oyun <b>Berabere</b> biter.</li>
+          </ul>
+        </section>`;
+    }
+
+    if (tab === 'kimyapar') {
+      return `
+        <section class="card howto-card">
+          <h3 class="section-title">👉 Kim Yapar? Nedir?</h3>
+          <ul class="howto-list">
+            <li>En az <b>3 oyuncu</b> ile tek cihaz üzerinden oynanan eğlenceli bir parti ve oylama oyunudur.</li>
+            <li>Her turda ekranda komik veya şaşırtıcı bir soru çıkar (ör. <em>"Grubun en geç kalanı kim?"</em>).</li>
+            <li>Soruyu beğenmezseniz oylamaya geçmeden önce <b>🔄 Soruyu Değiştir</b> butonuyla başka bir soru getirebilirsiniz.</li>
+          </ul>
+        </section>
+
+        <section class="card howto-card">
+          <h3 class="section-title">🗳️ Sırayla Gizli Oylama</h3>
+          <ul class="howto-list">
+            <li><b>Oylamayı Başlat</b>'a basıldığında telefon sırayla her oyuncuya verilir; herkes gizlice tek bir kişiye oy verir.</li>
+            <li><b>🙋 Kendine Oy Verme:</b> Kurulumdan açıldığında oyuncular kendilerine de oy verebilir; kapatıldığında yalnızca diğer oyuncular seçilebilir.</li>
+            <li>Tüm oylar tamamlandığında telefon masaya / ortaya konur ve <b>👀 Sonuçları Aç</b> butonuyla sonuçlar hep birlikte görülür.</li>
+          </ul>
+        </section>
+
+        <section class="card howto-card">
+          <h3 class="section-title">🕶️ Anonim Oylama &amp; Eşitlik</h3>
+          <ul class="howto-list">
+            <li><b>Oyları Gizle (Anonim):</b> Açıkken her oyuncunun kaç oy aldığı görünür ancak kimin kime oy verdiği gizli kalır. Kapalıyken oy veren isimler de gösterilir.</li>
+            <li>Bir turda en yüksek oyu birden fazla kişi paylaşırsa eşit kalan oyuncular <b>ortak seçilenler</b> olarak ilan edilir.</li>
+          </ul>
+        </section>
+
+        <section class="card howto-card">
+          <h3 class="section-title">🏆 Unvanlar &amp; Özel Sorular</h3>
+          <ul class="howto-list">
+            <li>Oyun sonunda en çok seçilenler ve oy istatistiklerine göre eğlenceli <b>Gecenin Unvanları</b> (ör. oybirliği, en çok oy alan vb.) verilir.</li>
+            <li>Kurulum ekranındaki <b>✏️ Özel Soru Ekle</b> bölümünden veya oyun içindeki <b>➕ Soru Ekle</b> butonundan kendi sorularınızı ekleyip anında oynayabilirsiniz.</li>
           </ul>
         </section>`;
     }
@@ -174,6 +212,7 @@ export function renderHowToPlay(view, { tab = 'tabu' } = {}) {
           <button class="tab ${tab === 'charades' ? 'active' : ''}" role="tab" aria-selected="${tab === 'charades'}" type="button" data-htp-tab="charades">🎬 Sessiz Sinema</button>
           <button class="tab ${tab === 'puppet' ? 'active' : ''}" role="tab" aria-selected="${tab === 'puppet'}" type="button" data-htp-tab="puppet">🪆 Kukla</button>
           <button class="tab ${tab === 'traitor' ? 'active' : ''}" role="tab" aria-selected="${tab === 'traitor'}" type="button" data-htp-tab="traitor">🕵️ Hain</button>
+          <button class="tab ${tab === 'kimyapar' ? 'active' : ''}" role="tab" aria-selected="${tab === 'kimyapar'}" type="button" data-htp-tab="kimyapar">👉 Kim Yapar?</button>
         </div>
 
         <div class="howto-content">${renderTabContent()}</div>

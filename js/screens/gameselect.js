@@ -1,4 +1,4 @@
-/** Oyun seçimi ekranı: Tabu, Sessiz Sinema, Kukla veya Aramızdaki Hain. */
+/** Oyun seçimi ekranı: Tabu, Sessiz Sinema, Kukla, Aramızdaki Hain veya Kim Yapar?. */
 import { navigate } from '../router.js';
 import { headerHTML } from '../ui.js';
 
@@ -45,6 +45,15 @@ export function renderGameSelect(view) {
             </div>
             <span class="gameselect-arrow" aria-hidden="true">→</span>
           </button>
+
+          <button type="button" class="gameselect-card game-kimyapar" data-select-game="kimyapar">
+            <span class="gameselect-icon">👉</span>
+            <div class="gameselect-body">
+              <b>Kim Yapar?</b>
+              <small>Komik durumlar için sırayla oyla; en çok oy alanı gör.</small>
+            </div>
+            <span class="gameselect-arrow" aria-hidden="true">→</span>
+          </button>
         </div>
       </section>
     </div>`;
@@ -53,5 +62,6 @@ export function renderGameSelect(view) {
   view.querySelector('[data-select-game="charades"]').addEventListener('click', () => navigate('charadessetup'));
   view.querySelector('[data-select-game="puppet"]').addEventListener('click', () => navigate('puppetsetup'));
   view.querySelector('[data-select-game="traitor"]').addEventListener('click', () => navigate('traitorsetup'));
+  view.querySelector('[data-select-game="kimyapar"]').addEventListener('click', () => navigate('kimyaparsetup'));
   view.querySelector('[data-action="back"]').addEventListener('click', () => navigate('menu'));
 }

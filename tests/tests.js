@@ -13,16 +13,33 @@ import {
   pickTraitorCount,
   pickWordRounds,
 } from '../js/traitorGame.js';
+import {
+  KimyaparGame,
+  KIMYAPAR_PHASE,
+  validateKimyaparSetup,
+  computeKimyaparAwards,
+} from '../js/kimyaparGame.js';
 import { getBuiltInWords, BUILT_IN_COUNTS_BY_DIFFICULTY } from '../js/data/defaultWords.js';
 import { getBuiltInCharadesWords, getBuiltInCharadesTasks, getBuiltInCharadesScenes } from '../js/data/charadesData.js';
 import { getBuiltInPuppetCards } from '../js/data/puppetData.js';
 import {
   TRAITOR_DATA_SCHEMA_VERSION,
   getBuiltInTraitorSets,
+  normalizeTraitorGroup,
   normalizeTraitorPair,
   normalizeTraitorSet,
+  countGroupCombinations,
+  countSetStats,
+  getGroupsForSelectedSets,
   getPairsForSelectedSets,
 } from '../js/data/traitorData.js';
+import {
+  KIMYAPAR_CATEGORIES,
+  KIMYAPAR_CATEGORY_MAP,
+  getBuiltInKimyaparQuestions,
+  normalizeKimyaparQuestion,
+  getQuestionsForCategories,
+} from '../js/data/kimyaparData.js';
 import { parseBulkText, parseImportJSON } from '../js/bulkParser.js';
 import {
   getCustomSets,
@@ -39,9 +56,27 @@ import {
   getSeenTraitorPairs,
   markSeenTraitorPairs,
   clearSeenTraitorPairs,
+  getSeenTraitorGroups,
+  markSeenTraitorGroups,
+  clearSeenTraitorGroups,
   getActiveTraitorSession,
   saveActiveTraitorSession,
   clearActiveTraitorSession,
+  getKimyaparPlayers,
+  saveKimyaparPlayers,
+  getKimyaparSettings,
+  saveKimyaparSettings,
+  getCustomKimyaparQuestions,
+  saveCustomKimyaparQuestions,
+  addCustomKimyaparQuestion,
+  deleteCustomKimyaparQuestion,
+  getAllKimyaparQuestions,
+  getSeenKimyaparQuestions,
+  markSeenKimyaparQuestions,
+  clearSeenKimyaparQuestions,
+  getActiveKimyaparSession,
+  saveActiveKimyaparSession,
+  clearActiveKimyaparSession,
 } from '../js/storage.js';
 import { encodeSetToCode, decodeSetFromCode, formatShareMessage, buildShareUrl } from '../js/share.js';
 
@@ -632,12 +667,36 @@ function puppetUnitTests() {
 }
 
 function traitorUnitTests() {
-  // 1. Veri seti & şema doğrulaması
-  ok(TRAITOR_DATA_SCHEMA_VERSION === 1, 'Aramızdaki Hain veri şeması sürümü 1');
+  // 1. Veri seti & şema v2 (Kelime Grupları / Nested Word Clusters) doğrulaması
+  ok(TRAITOR_DATA_SCHEMA_VERSION === 2, 'Aramızdaki Hain veri şeması sürümü 2 (Kelime Grupları)');
   const sets = getBuiltInTraitorSets();
+  const allGroups = getGroupsForSelectedSets(sets, ['all']);
   const allPairs = getPairsForSelectedSets(sets, ['all']);
-  ok(sets.length === 8 && allPairs.length >= 200, `Aramızdaki Hain veri seti 8 tematik set ve ${allPairs.length} çift içeriyor`);
+  ok(sets.length === 8 && allGroups.length === 120, `Aramızdaki Hain veri seti 8 tematik set ve 120 kelime grubu içeriyor (${sets.length} set, ${allGroups.length} grup)`);
+  ok(
+    allGroups.every((g) => g.id && g.name && Array.isArray(g.words) && g.words.length >= 5 && g.words.length <= 7),
+    'Her kelime grubu 5–7 benzersiz Türkçe kelime içeriyor',
+  );
+  const groupIdsUnique = new Set(allGroups.map((g) => g.id)).size === allGroups.length;
+  const noIntraGroupDups = allGroups.every((g) => {
+    const norms = g.words.map((w) => w.toLocaleLowerCase('tr-TR'));
+    return new Set(norms).size === norms.length;
+  });
+  ok(groupIdsUnique && noIntraGroupDups, 'Grup kimlikleri benzersiz ve hiçbir grup içinde tekrar eden kelime yok');
 
+  const totalOrderedCombos = sets.reduce((sum, s) => sum + countSetStats(s).orderedPairCount, 0);
+  const totalUnorderedCombos = sets.reduce((sum, s) => sum + countSetStats(s).unorderedPairCount, 0);
+  ok(
+    totalOrderedCombos >= 3000 && allPairs.length === totalUnorderedCombos,
+    `Kombinasyon sayısı 3000+ (${totalOrderedCombos} sıralı / ${totalUnorderedCombos} sırasız)`,
+  );
+
+  // Su Kütleleri (Okyanus, Deniz, Göl) ve tüm 7 başlangıç çifti kendi gruplarında birlikte bulunmalı
+  const suGrubu = allGroups.find((g) => g.id === 'su-kutleleri');
+  ok(
+    suGrubu && ['Okyanus', 'Deniz', 'Göl'].every((w) => suGrubu.words.includes(w)),
+    'Su Kütleleri grubunda Okyanus, Deniz ve Göl birlikte bulunuyor',
+  );
   const starterPairs = [
     ['Kedi', 'Kaplan'],
     ['Deniz', 'Okyanus'],
@@ -647,30 +706,49 @@ function traitorUnitTests() {
     ['Elma', 'Armut'],
     ['Futbol', 'Basketbol'],
   ];
-  const allStarterPresent = starterPairs.every(([n, t]) =>
-    allPairs.some((p) => p.normal === n && p.traitor === t),
+  const allStarterInGroups = starterPairs.every(([w1, w2]) =>
+    allGroups.some((g) => g.words.includes(w1) && g.words.includes(w2)),
   );
-  ok(allStarterPresent, '7 başlangıç kelime çiftinin tamamı eksiksiz mevcut');
+  const allStarterInPairs = starterPairs.every(([w1, w2]) =>
+    allPairs.some((p) => (p.normal === w1 && p.traitor === w2) || (p.normal === w2 && p.traitor === w1)),
+  );
+  ok(allStarterInGroups && allStarterInPairs, '7 başlangıç kelime çiftinin tamamı kendi gruplarında ve geriye dönük çift havuzunda mevcut');
 
-  const pairKeys = allPairs.map((p) => `${p.normal.toLocaleLowerCase('tr-TR')}|${p.traitor.toLocaleLowerCase('tr-TR')}`);
   ok(
-    new Set(pairKeys).size === allPairs.length &&
     allPairs.every((p) => p.id && p.normal && p.traitor && p.normal.toLocaleLowerCase('tr-TR') !== p.traitor.toLocaleLowerCase('tr-TR')),
-    'Aramızdaki Hain kelime çiftlerinde tekrar veya kendine eşit çift yok',
+    'Aramızdaki Hain genişletilmiş kelime çiftlerinde kendine eşit çift yok',
   );
 
-  // Genişletilebilir şema yardımcıları
+  // Genişletilebilir şema v2 yardımcıları (normalizeTraitorGroup, countGroupCombinations, countSetStats, legacy pairs)
+  const normG = normalizeTraitorGroup({ id: 'g1', name: 'Test', words: ['A', 'a', 'B', 'C'] });
+  const comboStats = countGroupCombinations(normG);
+  ok(
+    normG && normG.words.length === 3 && comboStats.words === 3 && comboStats.unordered === 3 && comboStats.ordered === 6 &&
+    normalizeTraitorGroup({ words: ['Tek'] }) === null,
+    'normalizeTraitorGroup tekrarları temizliyor ve countGroupCombinations (3 kelime -> 3 sırasız / 6 sıralı) doğru hesaplıyor',
+  );
   const customSet = normalizeTraitorSet({
     id: 'ozel-set',
     name: 'Özel Test Seti',
+    groups: [{ id: 'og1', name: 'Özel Grup', words: ['X', 'Y', 'Z'] }],
     pairs: [['Çiçek', 'Ağaç'], { id: 'p2', normal: 'Gündüz', traitor: 'Gece' }, ['Aynı', 'aynı']],
   });
+  const customStats = countSetStats(customSet);
+  const customGroupsFlat = getGroupsForSelectedSets([customSet], ['all']);
   ok(
-    customSet && customSet.pairs.length === 2 && normalizeTraitorPair(['X', 'X']) === null,
-    'normalizeTraitorSet ve normalizeTraitorPair geçersiz çiftleri ayıklıyor',
+    customSet && customSet.groups.length === 1 && customSet.pairs.length === 2 &&
+    customStats.groupCount === 3 && customStats.unorderedPairCount === 5 &&
+    customGroupsFlat.length === 3 && customGroupsFlat.filter((g) => g.fixedDirection).length === 2 &&
+    normalizeTraitorPair(['X', 'X']) === null,
+    'normalizeTraitorSet, countSetStats ve getGroupsForSelectedSets hem yeni grupları hem eski pairs listesini destekliyor',
   );
+  const singleSetGroups = getGroupsForSelectedSets(sets, [sets[0].id]);
   const singleSetPairs = getPairsForSelectedSets(sets, [sets[0].id]);
-  ok(singleSetPairs.length === sets[0].pairs.length, 'getPairsForSelectedSets yalnızca seçili setin çiftlerini döndürüyor');
+  ok(
+    singleSetGroups.length === sets[0].groups.length &&
+    singleSetPairs.length === countSetStats(sets[0]).unorderedPairCount,
+    'getGroupsForSelectedSets ve getPairsForSelectedSets yalnızca seçili seti döndürüyor',
+  );
 
   // Yardımcı: belirli isimlerle ve deterministik kurulumla oyun yaratıp konuşma sonuna kadar ilerletir
   const makePlayers = (names) => names.map((name, i) => ({ id: `p${i + 1}`, name }));
@@ -1178,6 +1256,12 @@ function traitorUnitTests() {
     ok(getSeenTraitorPairs().length === 2, 'Görülen kelime çiftleri kaydediliyor');
     clearSeenTraitorPairs();
     ok(getSeenTraitorPairs().length === 0, 'Görülen kelime çiftleri temizlenebiliyor');
+    markSeenTraitorGroups(['grp-a', 'grp-b']);
+    markSeenTraitorGroups(['grp-a']); // en sona taşınmalı
+    const seenGrps = getSeenTraitorGroups();
+    ok(seenGrps.length === 2 && seenGrps[1] === 'grp-a', 'Görülen kelime grupları kaydediliyor ve son oynanan grup en sona alınıyor');
+    clearSeenTraitorGroups();
+    ok(getSeenTraitorGroups().length === 0, 'Görülen kelime grupları temizlenebiliyor');
     saveActiveTraitorSession({ ...snap, reveal: { currentPlayerIndex: 0, isRevealed: true }, voteUI: { isBallotOpen: true } });
     const loadedSess = getActiveTraitorSession();
     ok(loadedSess && loadedSess.reveal.isRevealed === false && loadedSess.voteUI.isBallotOpen === false, 'Aktif oturum depolamada her zaman gizli devir halinde tutuluyor');
@@ -1264,6 +1348,384 @@ function traitorUnitTests() {
     sRes.traitors.length === 2,
     'Gizli Mod: Hain diğer haini oylayıp elediğinde Masumlar kazanır ve oyun sonunda gerçek roller açılır',
   );
+
+  // Kelime Grupları (Clusters) dinamik seçim, 3 katmanlı tekrar önleme & gizlilik testleri
+  const waterCluster = [{ id: 'su-test', name: 'Su Kütleleri', setId: 'doga', setName: 'Doğa', words: ['Okyanus', 'Deniz', 'Göl', 'Nehir'] }];
+  const seenDirections = new Set();
+  const seenWordsDrawn = new Set();
+  let allClusterValid = true;
+  for (let i = 0; i < 40; i++) {
+    const gc = new TraitorGame({
+      players: makePlayers(['A', 'B', 'C']),
+      groups: waterCluster,
+      traitorMode: 'manual',
+      traitorCount: 1,
+      roundMode: 'manual',
+      wordRounds: 1,
+    });
+    const sn = gc.toJSON();
+    const { normalWord, traitorWord } = sn.wordData;
+    if (normalWord === traitorWord || !waterCluster[0].words.includes(normalWord) || !waterCluster[0].words.includes(traitorWord)) {
+      allClusterValid = false;
+    }
+    seenWordsDrawn.add(normalWord);
+    seenWordsDrawn.add(traitorWord);
+    seenDirections.add(`${normalWord}->${traitorWord}`);
+  }
+  const hasReversedDirection = [...seenDirections].some((d) => {
+    const [a, b] = d.split('->');
+    return seenDirections.has(`${b}->${a}`);
+  });
+  ok(
+    allClusterValid && seenWordsDrawn.size === 4 && hasReversedDirection,
+    'Kelime grubundan dinamik seçim: her zaman aynı gruptan 2 farklı kelime seçilir ve her iki yön de üretilir',
+  );
+
+  // Katman 1 (tüm gruplar tekrar etmeden gezilir) + Katman 2 (sırasız çiftler tükenmeden tekrar etmez) + Katman 3 (hata vermeden döngü)
+  const twoSmallGroups = [
+    { id: 'grp-1', name: 'Grup 1', setId: 's1', setName: 'Set 1', words: ['Elma', 'Armut', 'Kiraz'] },
+    { id: 'grp-2', name: 'Grup 2', setId: 's1', setName: 'Set 1', words: ['Kedi', 'Kaplan', 'Aslan'] },
+  ];
+  const seenP = [];
+  const seenG = [];
+  // İlk 2 oyunda Katman 1 her iki grubu da 1'er kez seçmeli
+  for (let draw = 0; draw < 2; draw++) {
+    const gd = new TraitorGame({
+      players: makePlayers(['A', 'B', 'C']),
+      groups: twoSmallGroups,
+      seenPairIds: seenP,
+      seenGroupIds: seenG,
+      traitorMode: 'manual',
+      traitorCount: 1,
+      roundMode: 'manual',
+      wordRounds: 1,
+    });
+    seenP.push(gd.getUsedPairId());
+    seenG.push(gd.getUsedGroupId());
+  }
+  ok(new Set(seenG).size === 2, 'Katman 1: Tüm görülmemiş gruplar gezilmeden aynı grup tekrar seçilmiyor');
+
+  // Kalan 4 sırasız çift (toplam 2 grup × 3 = 6 sırasız çift) Katman 2 ile benzersiz çekilmeli ve art arda son gruptan kaçınmalı
+  let avoidedImmediateRepeat = true;
+  for (let draw = 2; draw < 6; draw++) {
+    const prevGroup = seenG[seenG.length - 1];
+    const gd = new TraitorGame({
+      players: makePlayers(['A', 'B', 'C']),
+      groups: twoSmallGroups,
+      seenPairIds: seenP,
+      seenGroupIds: seenG,
+      traitorMode: 'manual',
+      traitorCount: 1,
+      roundMode: 'manual',
+      wordRounds: 1,
+    });
+    if (gd.getUsedGroupId() === prevGroup) avoidedImmediateRepeat = false;
+    seenP.push(gd.getUsedPairId());
+    seenG.push(gd.getUsedGroupId());
+  }
+  ok(
+    new Set(seenP).size === 6 && avoidedImmediateRepeat,
+    'Katman 2: Tüm sırasız çiftler tekrarsız geziliyor ve ardışık aynı grup seçilmiyor',
+  );
+
+  // Katman 3: Tüm sırasız çiftler tükendiğinde hata vermeden geçerli çift üretir
+  const gTier3 = new TraitorGame({
+    players: makePlayers(['A', 'B', 'C']),
+    groups: twoSmallGroups,
+    seenPairIds: seenP,
+    seenGroupIds: seenG,
+    traitorMode: 'manual',
+    traitorCount: 1,
+    roundMode: 'manual',
+    wordRounds: 1,
+  });
+  const pubT3 = gTier3.getPublicState();
+  ok(
+    Boolean(gTier3.getUsedGroupId()) &&
+    !('groupName' in pubT3) && !('groupId' in pubT3) && !('setName' in pubT3) &&
+    !JSON.stringify(pubT3).includes('Grup 1') && !JSON.stringify(pubT3).includes('Grup 2'),
+    'Katman 3 hatasız çalışıyor ve getPublicState oyun bitmeden grup/set adını asla sızdırmıyor',
+  );
+  // Oyun bitince wordInfo içinde groupId & groupName görünmeli ve fromJSON korumalı
+  completeRevealAndSpeaking(gTier3);
+  const pT3 = gTier3.getPublicState().players;
+  castVotesInOrder(gTier3, { [pT3[0].id]: pT3[1].id, [pT3[1].id]: pT3[0].id, [pT3[2].id]: pT3[1].id });
+  const resT3 = gTier3.getResult();
+  const restoredT3 = TraitorGame.fromJSON(gTier3.toJSON());
+  ok(
+    resT3 && Boolean(resT3.wordInfo.groupId) && Boolean(resT3.wordInfo.groupName) &&
+    restoredT3.getResult().wordInfo.groupName === resT3.wordInfo.groupName,
+    'Oyun bitiminde getResult().wordInfo grup adını içeriyor ve toJSON/fromJSON koruyor',
+  );
+}
+
+function kimyaparUnitTests() {
+  // 1. Veri seti doğrulaması: 5 kategori × 60 = 300 benzersiz soru
+  ok(KIMYAPAR_CATEGORIES.length === 5, `Kim Yapar? kategori sayısı 5 (${KIMYAPAR_CATEGORIES.length})`);
+  const allBuiltIn = getBuiltInKimyaparQuestions();
+  ok(allBuiltIn.length === 300, `Kim Yapar? varsayılan veri seti tam 300 soru içeriyor (${allBuiltIn.length})`);
+  const perCatOk = KIMYAPAR_CATEGORIES.every((c) => allBuiltIn.filter((q) => q.category === c.id).length === 60);
+  ok(perCatOk, 'Kim Yapar? her kategoride tam 60 soru bulunuyor');
+  const idUnique = new Set(allBuiltIn.map((q) => q.id)).size === allBuiltIn.length;
+  const textNorms = allBuiltIn.map((q) => q.text.trim().toLocaleLowerCase('tr-TR'));
+  const textUnique = new Set(textNorms).size === allBuiltIn.length;
+  ok(idUnique && textUnique, 'Kim Yapar? soru kimlikleri ve metinleri tamamen benzersiz (0 tekrar)');
+  ok(
+    allBuiltIn.every((q) => q.id && q.text && KIMYAPAR_CATEGORY_MAP[q.category] && q.isCustom === false),
+    'Her varsayılan Kim Yapar? sorusu beklenen alanlara sahip',
+  );
+
+  // normalizeKimyaparQuestion & getQuestionsForCategories
+  const nq = normalizeKimyaparQuestion('   Kim   ilk uyur?\n  ', 'custom');
+  ok(
+    nq && nq.text === 'Kim ilk uyur?' && nq.category === 'custom' && normalizeKimyaparQuestion('   ') === null,
+    'normalizeKimyaparQuestion boşlukları temizliyor ve boş metni reddediyor',
+  );
+  const customSample = { id: 'kyc-1', text: 'Özel soru?', category: 'custom', isCustom: true };
+  ok(
+    getQuestionsForCategories([customSample, ...allBuiltIn], ['all']).length === 301 &&
+    getQuestionsForCategories([customSample, ...allBuiltIn], ['gunluk']).length === 60 &&
+    getQuestionsForCategories([customSample, ...allBuiltIn], ['custom']).length === 1,
+    'getQuestionsForCategories tümü / kategori / özel filtrelerini doğru uyguluyor',
+  );
+
+  // 2. Kurulum doğrulaması
+  const makePlayers = (names) => names.map((name, i) => ({ id: `kp${i + 1}`, name }));
+  const sampleQs = allBuiltIn.slice(0, 6);
+  ok(!validateKimyaparSetup({ players: makePlayers(['A', 'B']), questions: sampleQs, totalRounds: 5 }).ok, 'Kim Yapar? en az 3 oyuncu gerektiriyor');
+  ok(!validateKimyaparSetup({ players: makePlayers(['A', 'B', 'C']), questions: [], totalRounds: 5 }).ok, 'Kim Yapar? en az 1 soru gerektiriyor');
+  ok(!validateKimyaparSetup({ players: makePlayers(['A', 'B', 'C']), questions: sampleQs, totalRounds: 7 }).ok, 'Kim Yapar? geçersiz tur sayısını reddediyor');
+  ok(validateKimyaparSetup({ players: makePlayers(['A', 'B', 'C']), questions: sampleQs, totalRounds: 0 }).ok, 'Kim Yapar? sınırsız (0) tur sayısını kabul ediyor');
+
+  // 3. Temel oyun akışı, REVEAL_READY kapısı, gizlilik ve sonuç hesaplama
+  const g1 = new KimyaparGame({
+    players: makePlayers(['Ali', 'Ayşe', 'Can', 'Ece']),
+    questions: sampleQs,
+    seenQuestionIds: sampleQs.slice(0, 5).map((q) => q.id),
+    totalRounds: 5,
+    hideVoters: false,
+    allowSelfVote: true,
+    rng: () => 0,
+  });
+  ok(
+    g1.getPublicState().phase === KIMYAPAR_PHASE.QUESTION &&
+    g1.getPublicState().currentQuestion.id === sampleQs[5].id,
+    'Kim Yapar? görülmemiş soruya öncelik veriyor',
+  );
+
+  // swapQuestion tamamlanan tur sayısını artırmamalı
+  const firstQId = g1.getPublicState().currentQuestion.id;
+  const swappedQ = g1.swapQuestion();
+  ok(
+    swappedQ.id !== firstQId && g1.getPublicState().completedRounds === 0 && g1.getUsedQuestionIds().length === 2,
+    'swapQuestion tur sayısını artırmadan yeni soru getiriyor',
+  );
+
+  // injectQuestion canlı havuza ekleyip hemen aktif yapmalı
+  const injected = g1.injectQuestion({ id: 'kyc-live', text: 'Toplantıda kim uyuklar?', category: 'custom', isCustom: true }, { useNow: true });
+  ok(
+    injected.id === 'kyc-live' && g1.getPublicState().currentQuestion.id === 'kyc-live',
+    'injectQuestion özel soruyu canlı havuza ekleyip aktif soru yapıyor',
+  );
+
+  // Oylama aşaması ve gizlilik garantisi
+  g1.startVoting();
+  const pubVoting = g1.getPublicState();
+  ok(
+    pubVoting.phase === KIMYAPAR_PHASE.VOTING &&
+    pubVoting.currentRoundResult === null &&
+    !('currentVotes' in pubVoting.voting),
+    'VOTING aşamasında ham oylar getPublicState içinde sızdırılmıyor',
+  );
+  const b0 = g1.openBallot();
+  ok(b0.candidates.length === 4 && b0.candidates.some((c) => c.id === b0.voter.id), 'allowSelfVote: true iken oyuncu kendisini aday listesinde görüyor');
+
+  // Oy kullanma: Ali->Ali (self-vote!), Ayşe->Ali, Can->Ali, Ece->Ali => Oybirliği!
+  g1.castVote('kp1', 'kp1');
+  let dupErr = false;
+  try { g1.castVote('kp1', 'kp2'); } catch { dupErr = true; }
+  ok(dupErr, 'Aynı turda ikinci kez veya sıra dışı oy engelleniyor');
+  g1.castVote('kp2', 'kp1');
+  g1.castVote('kp3', 'kp1');
+  g1.castVote('kp4', 'kp1');
+  ok(
+    g1.getPublicState().phase === KIMYAPAR_PHASE.REVEAL_READY &&
+    g1.getPublicState().currentRoundResult === null &&
+    !('currentVotes' in g1.getPublicState().voting),
+    'Son oydan sonra sonuçlar otomatik açılmıyor; REVEAL_READY aşamasında gizli bekliyor',
+  );
+
+  const rr1 = g1.revealRoundResult();
+  ok(
+    g1.getPublicState().phase === KIMYAPAR_PHASE.ROUND_RESULT &&
+    rr1.isUnanimous === true &&
+    rr1.isTie === false &&
+    rr1.topIds.length === 1 &&
+    rr1.topIds[0] === 'kp1' &&
+    rr1.maxVotes === 4 &&
+    Array.isArray(rr1.tally[0].voters) &&
+    rr1.tally[0].voters.length === 4,
+    'Oybirliği turu doğru hesaplanıyor ve hideVoters: false iken oy verenler görünüyor',
+  );
+
+  // Erken bitirme ve ödüller (target, angel, unanimous, self_confessor)
+  const sum1 = g1.finishEarly();
+  ok(g1.getPublicState().phase === KIMYAPAR_PHASE.FINISHED && sum1.completedRounds === 1, 'finishEarly en az 1 tur bitince oyunu sonlandırıyor');
+  const awardIds = sum1.awards.map((a) => a.id);
+  ok(
+    awardIds.includes('target') &&
+    awardIds.includes('angel') &&
+    awardIds.includes('unanimous') &&
+    awardIds.includes('self_confessor'),
+    'Tüm 4 ödül (target, angel, unanimous, self_confessor) doğru koşullarda üretiliyor',
+  );
+  ok(
+    sum1.awards.find((a) => a.id === 'self_confessor').winners[0].id === 'kp1' &&
+    sum1.awards.find((a) => a.id === 'unanimous').detail.includes('Ali') &&
+    sum1.awards.find((a) => a.id === 'unanimous').detail.includes('Toplantıda kim uyuklar?'),
+    'Ödül kazananları ve detay metinleri doğru',
+  );
+
+  // 4. hideVoters: true & allowSelfVote: false gizlilik + beraberlik + tur limiti testi
+  const smallQs = allBuiltIn.slice(0, 2);
+  const gPriv = new KimyaparGame({
+    players: makePlayers(['A', 'B', 'C', 'D']),
+    questions: smallQs,
+    totalRounds: 5,
+    hideVoters: true,
+    allowSelfVote: false,
+  });
+  // İlk turda 2-2 beraberlik
+  gPriv.startVoting();
+  const bp = gPriv.openBallot();
+  ok(bp.candidates.length === 3 && !bp.candidates.some((c) => c.id === bp.voter.id), 'allowSelfVote: false iken seçmen kendi aday listesinde yok');
+  let selfBlocked = false;
+  try { gPriv.castVote('kp1', 'kp1'); } catch { selfBlocked = true; }
+  ok(selfBlocked, 'allowSelfVote: false iken kendine oy vermek engelleniyor');
+  gPriv.castVote('kp1', 'kp2');
+  gPriv.castVote('kp2', 'kp1');
+  gPriv.castVote('kp3', 'kp2');
+  gPriv.castVote('kp4', 'kp1');
+  const rrPriv = gPriv.revealRoundResult();
+  ok(
+    rrPriv.isTie === true &&
+    rrPriv.isUnanimous === false &&
+    rrPriv.topIds.length === 2 &&
+    rrPriv.tally.every((e) => e.voters === null),
+    'hideVoters: true iken beraberlik doğru bulunuyor ve oy veren kimlikleri null olarak gizleniyor',
+  );
+  const privSum = gPriv.getSummary();
+  ok(
+    privSum.players.every((p) => p.selfVotes === null) &&
+    !privSum.awards.some((a) => a.id === 'self_confessor') &&
+    !privSum.awards.some((a) => a.id === 'unanimous'),
+    'hideVoters: true iken selfVotes null ve self_confessor ödülü üretilmiyor',
+  );
+
+  // Havuz tükendiğinde bir önceki sorudan kaçınma (pool > 1)
+  const qIdsSeen = [gPriv.getPublicState().currentQuestion.id];
+  gPriv.nextRound();
+  qIdsSeen.push(gPriv.getPublicState().currentQuestion.id);
+  ok(qIdsSeen[0] !== qIdsSeen[1], 'İki soruluk havuzda ilk 2 tur farklı sorular geliyor');
+  gPriv.startVoting();
+  gPriv.castVote('kp1', 'kp2');
+  gPriv.castVote('kp2', 'kp3');
+  gPriv.castVote('kp3', 'kp4');
+  gPriv.castVote('kp4', 'kp2');
+  gPriv.revealRoundResult();
+  gPriv.nextRound();
+  ok(gPriv.getPublicState().currentQuestion.id !== qIdsSeen[1], 'Havuz tükenip döngüye girince aynı soru art arda gelmiyor');
+
+  // 5. toJSON / fromJSON gizlilik garantisi
+  gPriv.startVoting();
+  gPriv.openBallot();
+  const snap = gPriv.toJSON();
+  ok(snap.voteUI.isBallotOpen === false, 'toJSON açık oy pusulasını kapalı kaydediyor');
+  const restored = KimyaparGame.fromJSON({ ...snap, voteUI: { isBallotOpen: true } });
+  ok(
+    restored.getPublicState().sessionId === gPriv.sessionId &&
+    restored.getPublicState().voting.isBallotOpen === false,
+    'fromJSON oy pusulasını her zaman kapalı (isBallotOpen: false) geri yüklüyor',
+  );
+
+  // 6. computeKimyaparAwards doğrudan kontrol (oybirliği yok, self_confessor allowSelfVote: false iken yok)
+  const directAwards = computeKimyaparAwards({
+    players: makePlayers(['X', 'Y', 'Z']),
+    rounds: [{
+      roundNumber: 1,
+      question: { id: 'q1', text: 'Soru?' },
+      tally: [
+        { id: 'kp1', name: 'X', votes: 2, voters: [{ id: 'kp1', name: 'X' }, { id: 'kp2', name: 'Y' }] },
+        { id: 'kp2', name: 'Y', votes: 1, voters: [{ id: 'kp3', name: 'Z' }] },
+        { id: 'kp3', name: 'Z', votes: 0, voters: [] },
+      ],
+      topIds: ['kp1'],
+      maxVotes: 2,
+      isTie: false,
+      isUnanimous: false,
+    }],
+    hideVoters: false,
+    allowSelfVote: false,
+  });
+  ok(!directAwards.some((a) => a.id === 'self_confessor'), 'allowSelfVote: false iken self_confessor ödülü üretilmiyor');
+
+  // 7. Storage yardımcıları izolasyon testi
+  const backup = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k.startsWith('tabutr.')) backup[k] = localStorage.getItem(k);
+  }
+  Object.keys(backup).forEach((k) => localStorage.removeItem(k));
+  try {
+    saveKimyaparPlayers(['  Zeynep  ', '', { name: 'Kaan' }, { name: 'Zeynep' }]);
+    const kp = getKimyaparPlayers();
+    ok(
+      kp.length === 3 &&
+      kp[0].name === 'Zeynep' &&
+      kp[2].name === 'Zeynep' &&
+      kp[0].id !== kp[2].id,
+      'Kim Yapar? depolama boş isimleri eliyor ve benzersiz ID üretiyor',
+    );
+
+    saveKimyaparSettings({ selectedCategories: ['gunluk', 'invalid-cat', 'custom'], totalRounds: 99, hideVoters: true, allowSelfVote: false });
+    const ks = getKimyaparSettings();
+    ok(
+      ks.selectedCategories.join(',') === 'gunluk,custom' &&
+      ks.totalRounds === 10 &&
+      ks.hideVoters === true &&
+      ks.allowSelfVote === false,
+      'Kim Yapar? ayarları kategori ve tur değerlerini doğru normalize ediyor',
+    );
+
+    ok(addCustomKimyaparQuestion('   ') === null, 'Boş özel Kim Yapar? sorusu eklenemiyor');
+    const c1 = addCustomKimyaparQuestion('İlk özel soru?');
+    const c2 = addCustomKimyaparQuestion('İkinci özel soru?');
+    ok(
+      c1 && c2 &&
+      getCustomKimyaparQuestions().length === 2 &&
+      getCustomKimyaparQuestions()[0].id === c2.id &&
+      getAllKimyaparQuestions().length === 302,
+      'Özel Kim Yapar? sorusu başa ekleniyor ve varsayılan sorularla birleşiyor',
+    );
+    deleteCustomKimyaparQuestion(c1.id);
+    ok(getCustomKimyaparQuestions().length === 1, 'Özel Kim Yapar? sorusu ID ile silinebiliyor');
+    saveCustomKimyaparQuestions([]);
+    ok(getCustomKimyaparQuestions().length === 0, 'saveCustomKimyaparQuestions özel soru listesini güncelliyor');
+
+    markSeenKimyaparQuestions(['ky-gunluk-01', 'ky-gunluk-02']);
+    ok(getSeenKimyaparQuestions().length === 2, 'Görülen Kim Yapar? soruları kaydediliyor');
+    clearSeenKimyaparQuestions();
+    ok(getSeenKimyaparQuestions().length === 0, 'Görülen Kim Yapar? soruları temizlenebiliyor');
+
+    saveActiveKimyaparSession({ ...snap, voteUI: { isBallotOpen: true } });
+    const loadedSess = getActiveKimyaparSession();
+    ok(loadedSess && loadedSess.voteUI.isBallotOpen === false, 'Aktif Kim Yapar? oturumu her zaman kapalı oy pusulasıyla saklanıyor');
+    clearActiveKimyaparSession();
+    ok(getActiveKimyaparSession() === null, 'Aktif Kim Yapar? oturumu temizlenebiliyor');
+  } finally {
+    Object.keys(localStorage).filter((k) => k.startsWith('tabutr.')).forEach((k) => localStorage.removeItem(k));
+    Object.entries(backup).forEach(([k, v]) => localStorage.setItem(k, v));
+  }
 }
 
 async function shareUnitTests() {
@@ -1857,11 +2319,17 @@ async function uiTests() {
     await waitFor(() => $('.screen-gameselect'), 2000, 'oyun seçimi hain');
     const gameCards = $$('.gameselect-card').map((b) => b.dataset.selectGame);
     ok(
-      gameCards.join(',') === 'tabu,charades,puppet,traitor',
-      'Oyun Seç ekranında 4 oyun (Tabu, Sessiz Sinema, Kukla, Aramızdaki Hain) doğru sırada',
+      gameCards.join(',') === 'tabu,charades,puppet,traitor,kimyapar',
+      'Oyun Seç ekranında 5 oyun (Tabu, Sessiz Sinema, Kukla, Aramızdaki Hain, Kim Yapar?) doğru sırada',
     );
     click('[data-select-game="traitor"]');
     await waitFor(() => $('.screen-traitorsetup'), 2000, 'hain kurulum');
+    ok(
+      $('.traitor-set-all').textContent.includes('Varsayılan Set (Tümü)') &&
+      $('.traitor-set-all').textContent.includes('120 kelime grubu') &&
+      $('[data-pool-badge]').textContent.includes('120 grup'),
+      'Kurulum ekranında Varsayılan Set (Tümü) 120 kelime grubu ve kombinasyon sayısını gösteriyor',
+    );
 
     // 3 oyuncudan azken başlatma engellenmeli
     const addTraitorPlayer = (name) => {
@@ -1913,13 +2381,17 @@ async function uiTests() {
     const normalW1 = sess1.wordData.normalWord;
     const traitorW1 = sess1.wordData.traitorWord;
     const pair1Id = sess1.wordData.pairId;
+    const group1Id = sess1.wordData.groupId;
+    const group1Name = sess1.wordData.groupName;
+    const set1Name = sess1.wordData.setName;
     const session1Id = sess1.sessionId;
 
-    // Gizlilik: handoff ekranında gizli kelimeler veya HAİN/MASUM yazmamalı
+    // Gizlilik: handoff ekranında gizli kelimeler veya grup adı bulunmamalı
     const handoffText1 = $('.screen-traitorplay').textContent;
     ok(
-      !handoffText1.includes(normalW1) && !handoffText1.includes(traitorW1) && !$('[data-secret-word]'),
-      'Senaryo 17 (UI): Devir (handoff) ekranında hiçbir gizli kelime DOM’da bulunmuyor',
+      !handoffText1.includes(normalW1) && !handoffText1.includes(traitorW1) &&
+      (!group1Name || !handoffText1.includes(group1Name)) && !$('[data-secret-word]'),
+      'Senaryo 17 (UI): Devir (handoff) ekranında hiçbir gizli kelime veya grup adı DOM’da bulunmuyor',
     );
 
     // 1. oyuncunun kelimesini aç, sonra sayfa yenile -> güvenli devir ekranına dönmeli!
@@ -2014,14 +2486,17 @@ async function uiTests() {
     // Oyun Sonu (FINISHED)
     await waitFor(() => $('[data-phase="finished"]'), 2000, 'hain oyun sonu');
     const finText = $('.screen-traitorplay').textContent;
+    const wordGroupBadge = $('[data-word-group-badge]')?.textContent || '';
     ok(
       finText.includes(normalW1) &&
       finText.includes(traitorW1) &&
+      wordGroupBadge.includes(set1Name) &&
+      wordGroupBadge.includes(group1Name) &&
       finText.includes('Elenen Oyuncular') &&
       finText.includes('Hainler') &&
       finText.includes('1. Oylama Sonuçları') &&
       finText.includes('2. Oylama Sonuçları'),
-      'Oyun sonu ekranı kelimeleri, elenenleri, hainleri ve 1./2. oylama sonuçlarını eksiksiz gösteriyor',
+      'Oyun sonu ekranı kelimeleri, set · grup rozetini, elenenleri, hainleri ve 1./2. oylama sonuçlarını eksiksiz gösteriyor',
     );
 
     // Senaryo 13 (UI): Yeniden Oyna modalı -> ayarları değiştirip aynı oyuncularla taze oyun başlat
@@ -2032,13 +2507,17 @@ async function uiTests() {
     click('.modal-actions .btn-traitor');
     await waitFor(() => !$('.modal-overlay') && $('.screen-traitorplay [data-phase="reveal-handoff"]'), 2000, 'yeniden oyna başlatıldı');
     const sess2 = LS('traitor.session.active');
+    const seenGroupsAfterReplay = LS('traitor.seenGroups') || [];
     ok(
       sess2 &&
       sess2.sessionId !== session1Id &&
       sess2.wordData.pairId !== pair1Id &&
+      sess2.wordData.groupId !== group1Id &&
+      seenGroupsAfterReplay.includes(group1Id) &&
+      seenGroupsAfterReplay.includes(sess2.wordData.groupId) &&
       sess2.players.length === 5 &&
       sess2.speaking.totalRounds === 2,
-      'Senaryo 13 (UI): Yeniden Oyna aynı oyuncularla taze oturum başlatıyor, ayar güncelliyor ve önceki kelime çiftini tekrar etmiyor',
+      'Senaryo 13 (UI): Yeniden Oyna aynı oyuncularla taze oturum başlatıyor, yeni görülmemiş grup seçiyor ve görülen grupları kaydediyor',
     );
 
     // Senaryo 14 (UI): Oyun ortasında Çıkış -> Ana Menü
@@ -2135,6 +2614,7 @@ async function uiTests() {
   try { charadesUnitTests(); } catch (e) { ok(false, 'Sessiz Sinema birim testi hatası: ' + e.message); }
   try { puppetUnitTests(); } catch (e) { ok(false, 'Kukla birim testi hatası: ' + e.message); }
   try { traitorUnitTests(); } catch (e) { ok(false, 'Aramızdaki Hain birim testi hatası: ' + e.message); }
+  try { kimyaparUnitTests(); } catch (e) { ok(false, 'Kim Yapar? birim testi hatası: ' + e.message); }
   try { await shareUnitTests(); } catch (e) { ok(false, 'Paylaşım testi hatası: ' + e.message); }
   await uiTests();
   out.innerHTML = lines.map((l) => `<span class="${l.startsWith('✔') ? 'pass' : 'fail'}">${l}</span>`).join('\n')

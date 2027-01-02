@@ -8,11 +8,13 @@ import {
   getTraitorWordSets,
   getSeenTraitorPairs,
   markSeenTraitorPairs,
+  getSeenTraitorGroups,
+  markSeenTraitorGroups,
   getActiveTraitorSession,
   saveActiveTraitorSession,
   clearActiveTraitorSession,
 } from '../storage.js';
-import { getPairsForSelectedSets } from '../data/traitorData.js';
+import { getGroupsForSelectedSets, countSetStats } from '../data/traitorData.js';
 import { TRAITOR_MAX_TRAITORS, TRAITOR_ROUND_OPTIONS } from '../config.js';
 import {
   TraitorGame,
@@ -121,7 +123,7 @@ export function renderTraitorPlay(view, { game: passedGame } = {}) {
     body.className = 'traitor-replay-modal';
 
     const renderBody = () => {
-      const pairs = getPairsForSelectedSets(wordSets, draft.selectedSetIds);
+      const groups = getGroupsForSelectedSets(wordSets, draft.selectedSetIds);
       const maxT = maxTraitorsForPlayers(samePlayers.length);
       const validation = validateTraitorSetup({
         players: samePlayers,
@@ -129,7 +131,7 @@ export function renderTraitorPlay(view, { game: passedGame } = {}) {
         traitorCount: draft.traitorCount,
         roundMode: draft.roundMode,
         wordRounds: draft.wordRounds,
-        pairs,
+        groups,
       });
 
       const currentSetId = (!draft.selectedSetIds.length || draft.selectedSetIds.includes('all'))
@@ -147,9 +149,12 @@ export function renderTraitorPlay(view, { game: passedGame } = {}) {
         <div class="field">
           <label for="replay-set-select">Kelime Seti</label>
           <select id="replay-set-select" data-replay-set>
-            <option value="all" ${currentSetId === 'all' ? 'selected' : ''}>🎲 Tümü (Karışık)</option>
-            ${currentSetId === 'custom-multi' ? `<option value="custom-multi" selected>Seçili ${draft.selectedSetIds.length} Set (${pairs.length} çift)</option>` : ''}
-            ${wordSets.map((s) => `<option value="${esc(s.id)}" ${currentSetId === s.id ? 'selected' : ''}>${esc(s.icon || '🗂️')} ${esc(s.name)} (${s.pairs.length} çift)</option>`).join('')}
+            <option value="all" ${currentSetId === 'all' ? 'selected' : ''}>🎲 Varsayılan Set (Tümü)</option>
+            ${currentSetId === 'custom-multi' ? `<option value="custom-multi" selected>Seçili ${draft.selectedSetIds.length} Set (${groups.length} grup)</option>` : ''}
+            ${wordSets.map((s) => {
+              const st = countSetStats(s);
+              return `<option value="${esc(s.id)}" ${currentSetId === s.id ? 'selected' : ''}>${esc(s.icon || '🗂️')} ${esc(s.name)} (${st.groupCount} grup · ${st.orderedPairCount.toLocaleString('tr-TR')} kombinasyon)</option>`;
+            }).join('')}
           </select>
         </div>
 
@@ -245,14 +250,14 @@ export function renderTraitorPlay(view, { game: passedGame } = {}) {
           kind: 'btn-traitor',
           keepOpen: true,
           onClick: (close) => {
-            const pairs = getPairsForSelectedSets(wordSets, draft.selectedSetIds);
+            const groups = getGroupsForSelectedSets(wordSets, draft.selectedSetIds);
             const validation = validateTraitorSetup({
               players: samePlayers,
               traitorMode: draft.traitorMode,
               traitorCount: draft.traitorCount,
               roundMode: draft.roundMode,
               wordRounds: draft.wordRounds,
-              pairs,
+              groups,
             });
             if (!validation.ok) {
               toast(validation.error, 'error');
@@ -260,14 +265,18 @@ export function renderTraitorPlay(view, { game: passedGame } = {}) {
             }
             saveTraitorSettings(draft);
             const prevPairId = result?.wordInfo?.pairId;
+            const prevGroupId = result?.wordInfo?.groupId;
             const seenSet = new Set(getSeenTraitorPairs());
             if (prevPairId) seenSet.add(prevPairId);
+            const seenGroupSet = new Set(getSeenTraitorGroups());
+            if (prevGroupId) seenGroupSet.add(prevGroupId);
 
             clearActiveTraitorSession();
             const nextGame = new TraitorGame({
               players: samePlayers,
-              pairs,
+              groups,
               seenPairIds: [...seenSet],
+              seenGroupIds: [...seenGroupSet],
               traitorMode: draft.traitorMode,
               traitorCount: draft.traitorCount,
               roundMode: draft.roundMode,
@@ -277,6 +286,10 @@ export function renderTraitorPlay(view, { game: passedGame } = {}) {
             const usedPairId = nextGame.getUsedPairId();
             if (usedPairId) {
               markSeenTraitorPairs([usedPairId]);
+            }
+            const usedGroupId = nextGame.getUsedGroupId();
+            if (usedGroupId) {
+              markSeenTraitorGroups([usedGroupId]);
             }
             saveActiveTraitorSession(nextGame.toJSON());
             close();
@@ -592,6 +605,7 @@ export function renderTraitorPlay(view, { game: passedGame } = {}) {
         : { cls: 'outcome-draw', emoji: '⚖️', title: 'Oyun Berabere!' });
 
     const hasR2 = Boolean(res.round2);
+    const wordSourceLabel = [res.wordInfo?.setName, res.wordInfo?.groupName].filter(Boolean).join(' · ');
 
     view.innerHTML = `
       <header class="topbar">
@@ -611,7 +625,7 @@ export function renderTraitorPlay(view, { game: passedGame } = {}) {
         <section class="card">
           <div class="section-head-row">
             <h3 class="section-title">Gizli Kelimeler</h3>
-            ${res.wordInfo?.setName ? `<span class="badge">${esc(res.wordInfo.setName)}</span>` : ''}
+            ${wordSourceLabel ? `<span class="badge" data-word-group-badge>${esc(wordSourceLabel)}</span>` : ''}
           </div>
           <div class="traitor-words-reveal">
             <div class="traitor-word-tile tile-normal">

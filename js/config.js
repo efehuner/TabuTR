@@ -208,3 +208,14 @@ export const DEFAULT_TRAITOR_SETTINGS = {
   wordRounds: 2,           // 1 | 2 | 3
   secretMode: false,       // Gizli Mod: kimse rolünü bilmez, hainler birbirini göremez
 };
+
+/* ═════════════ Kim Yapar? Sabitleri ═════════════ */
+export const KIMYAPAR_MIN_PLAYERS = 3;
+export const KIMYAPAR_ROUND_OPTIONS = [5, 10, 15, 20, 0]; // 0 = Sınırsız
+
+export const DEFAULT_KIMYAPAR_SETTINGS = {
+  selectedCategories: ['all'],
+  totalRounds: 10,
+  hideVoters: false,
+  allowSelfVote: true,
+};

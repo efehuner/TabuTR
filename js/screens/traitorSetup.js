@@ -9,11 +9,17 @@ import {
   getTraitorWordSets,
   getSeenTraitorPairs,
   markSeenTraitorPairs,
+  getSeenTraitorGroups,
+  markSeenTraitorGroups,
   getActiveTraitorSession,
   saveActiveTraitorSession,
   clearActiveTraitorSession,
 } from '../storage.js';
-import { getPairsForSelectedSets } from '../data/traitorData.js';
+import {
+  getGroupsForSelectedSets,
+  countSetStats,
+  countGroupCombinations,
+} from '../data/traitorData.js';
 import {
   TRAITOR_MIN_PLAYERS,
   TRAITOR_MAX_TRAITORS,
@@ -29,6 +35,18 @@ import {
 import { esc, uid } from '../utils.js';
 
 const MAX_NAME = 24;
+
+function formatNum(n) {
+  return Number(n || 0).toLocaleString('tr-TR');
+}
+
+function previewGroupNames(set) {
+  const groups = Array.isArray(set?.groups) ? set.groups : [];
+  if (!groups.length) return '';
+  const sample = groups.slice(0, 3).map((g) => g.name).filter(Boolean);
+  if (!sample.length) return '';
+  return groups.length > 3 ? `${sample.join(', ')}…` : sample.join(', ');
+}
 
 const PHASE_LABELS = {
   [TRAITOR_PHASE.REVEAL]: 'Gizli Kelime Dağıtımı',
@@ -58,9 +76,11 @@ export function renderTraitorSetup(view) {
     saveTraitorSettings(settings);
   };
 
-  const getSelectedPairs = () => getPairsForSelectedSets(wordSets, settings.selectedSetIds);
+  const getSelectedGroups = () => getGroupsForSelectedSets(wordSets, settings.selectedSetIds);
 
-  const totalBuiltInPairs = wordSets.reduce((sum, s) => sum + (s.pairs?.length || 0), 0);
+  const setStatsList = wordSets.map((s) => ({ set: s, stats: countSetStats(s) }));
+  const totalGroups = setStatsList.reduce((sum, x) => sum + x.stats.groupCount, 0);
+  const totalCombinations = setStatsList.reduce((sum, x) => sum + x.stats.orderedPairCount, 0);
 
   const activeSession = getActiveTraitorSession();
   const hasUnfinishedSession = Boolean(
@@ -115,15 +135,17 @@ export function renderTraitorSetup(view) {
         <button type="button" class="traitor-set-card traitor-set-all" data-tset="all" aria-pressed="false" style="--set-accent: #7c3aed">
           <div class="traitor-set-top">
             <span class="traitor-set-icon">🎲</span>
-            <span class="traitor-set-name">Tümü (Karışık)</span>
+            <span class="traitor-set-name">Varsayılan Set (Tümü)</span>
             <span class="set-check" aria-hidden="true">✓</span>
           </div>
-          <span class="traitor-set-desc">Tüm kategorilerdeki kelime çiftlerinden karışık seçilir.</span>
-          <span class="traitor-set-count">${totalBuiltInPairs} kelime çifti</span>
+          <span class="traitor-set-desc">Her oyunda aynı gruptan rastgele iki kelime seçilir.</span>
+          <span class="traitor-set-count">${formatNum(totalGroups)} kelime grubu · ${formatNum(totalCombinations)} kombinasyon</span>
         </button>
 
         <div class="traitor-set-grid">
-          ${wordSets.map((s) => `
+          ${setStatsList.map(({ set: s, stats }) => {
+            const preview = previewGroupNames(s);
+            return `
             <button type="button" class="traitor-set-card" data-tset="${esc(s.id)}" aria-pressed="false" style="--set-accent: ${esc(s.color || '#7c3aed')}">
               <div class="traitor-set-top">
                 <span class="traitor-set-icon">${esc(s.icon || '🗂️')}</span>
@@ -131,9 +153,10 @@ export function renderTraitorSetup(view) {
                 <span class="set-check" aria-hidden="true">✓</span>
               </div>
               ${s.description ? `<span class="traitor-set-desc">${esc(s.description)}</span>` : ''}
-              <span class="traitor-set-count">${s.pairs.length} kelime çifti</span>
-            </button>
-          `).join('')}
+              ${preview ? `<span class="traitor-set-preview">${esc(preview)}</span>` : ''}
+              <span class="traitor-set-count">${formatNum(stats.groupCount)} grup · ${formatNum(stats.orderedPairCount)} kombinasyon</span>
+            </button>`;
+          }).join('')}
         </div>
       </section>
 
@@ -277,12 +300,13 @@ export function renderTraitorSetup(view) {
   };
 
   const refreshUI = () => {
-    const pairs = getSelectedPairs();
+    const groups = getSelectedGroups();
+    const selectedCombinations = groups.reduce((sum, g) => sum + countGroupCombinations(g).ordered, 0);
     const maxT = maxTraitorsForPlayers(players.length);
     const allOn = isAllSelected();
 
     // Kelime setleri
-    $('[data-pool-badge]').textContent = `${pairs.length} çift`;
+    $('[data-pool-badge]').textContent = `${formatNum(groups.length)} grup · ${formatNum(selectedCombinations)} kombinasyon`;
     view.querySelectorAll('[data-tset]').forEach((btn) => {
       const id = btn.dataset.tset;
       const active = id === 'all' ? allOn : (!allOn && settings.selectedSetIds.includes(id));
@@ -394,7 +418,7 @@ export function renderTraitorSetup(view) {
       traitorCount: settings.traitorCount,
       roundMode: settings.roundMode,
       wordRounds: settings.wordRounds,
-      pairs,
+      groups,
     });
     const errEl = $('[data-setup-error]');
     if (!validation.ok) {
@@ -597,14 +621,14 @@ export function renderTraitorSetup(view) {
       return;
     }
 
-    const pairs = getSelectedPairs();
+    const groups = getSelectedGroups();
     const validation = validateTraitorSetup({
       players,
       traitorMode: settings.traitorMode,
       traitorCount: settings.traitorCount,
       roundMode: settings.roundMode,
       wordRounds: settings.wordRounds,
-      pairs,
+      groups,
     });
 
     if (!validation.ok) {
@@ -622,8 +646,9 @@ export function renderTraitorSetup(view) {
 
     const game = new TraitorGame({
       players,
-      pairs,
+      groups,
       seenPairIds: getSeenTraitorPairs(),
+      seenGroupIds: getSeenTraitorGroups(),
       traitorMode: settings.traitorMode,
       traitorCount: settings.traitorCount,
       roundMode: settings.roundMode,
@@ -634,6 +659,10 @@ export function renderTraitorSetup(view) {
     const usedPairId = game.getUsedPairId();
     if (usedPairId) {
       markSeenTraitorPairs([usedPairId]);
+    }
+    const usedGroupId = game.getUsedGroupId();
+    if (usedGroupId) {
+      markSeenTraitorGroups([usedGroupId]);
     }
     saveActiveTraitorSession(game.toJSON());
     navigate('traitorplay', { game });

@@ -17,10 +17,21 @@ import { renderPuppetIntro, renderPuppetPlay } from './screens/puppetPlay.js';
 import { renderPuppetEditor } from './screens/puppetEditor.js';
 import { renderTraitorSetup } from './screens/traitorSetup.js';
 import { renderTraitorPlay } from './screens/traitorPlay.js';
+import { renderKimyaparSetup } from './screens/kimyaparSetup.js';
+import { renderKimyaparPlay } from './screens/kimyaparPlay.js';
 import { initPWA } from './pwa.js';
 import { initTheme } from './theme.js';
-import { getSettings, getCustomSets, createCustomSet, getActiveTraitorSession, clearActiveTraitorSession } from './storage.js';
+import {
+  getSettings,
+  getCustomSets,
+  createCustomSet,
+  getActiveTraitorSession,
+  clearActiveTraitorSession,
+  getActiveKimyaparSession,
+  clearActiveKimyaparSession,
+} from './storage.js';
 import { TraitorGame, TRAITOR_PHASE } from './traitorGame.js';
+import { KimyaparGame, KIMYAPAR_PHASE } from './kimyaparGame.js';
 import { SET_COLORS } from './config.js';
 import { decodeSetFromCode } from './share.js';
 import { confirmDialog, toast } from './ui.js';
@@ -54,6 +65,8 @@ registerScreen('puppetplay', renderPuppetPlay);
 registerScreen('puppeteditor', renderPuppetEditor);
 registerScreen('traitorsetup', renderTraitorSetup);
 registerScreen('traitorplay', renderTraitorPlay);
+registerScreen('kimyaparsetup', renderKimyaparSetup);
+registerScreen('kimyaparplay', renderKimyaparPlay);
 
 initTheme(() => getSettings().theme);
 initPWA();
@@ -61,14 +74,34 @@ initPWA();
 function startInitialScreen() {
   const hash = window.location.hash || '';
   if (!hash.startsWith('#import=')) {
-    const snap = getActiveTraitorSession();
-    if (snap && snap.phase && snap.phase !== TRAITOR_PHASE.FINISHED) {
-      try {
-        const game = TraitorGame.fromJSON(snap);
-        navigate('traitorplay', { game });
-        return;
-      } catch {
-        clearActiveTraitorSession();
+    const traitorSnap = getActiveTraitorSession();
+    const kimyaparSnap = getActiveKimyaparSession();
+
+    const traitorActive = Boolean(traitorSnap && traitorSnap.phase && traitorSnap.phase !== TRAITOR_PHASE.FINISHED);
+    const kimyaparActive = Boolean(kimyaparSnap && kimyaparSnap.phase && kimyaparSnap.phase !== KIMYAPAR_PHASE.FINISHED);
+
+    const candidates = [];
+    if (traitorActive) candidates.push({ type: 'traitor', snap: traitorSnap, ts: Number(traitorSnap.createdAt) || 0 });
+    if (kimyaparActive) candidates.push({ type: 'kimyapar', snap: kimyaparSnap, ts: Number(kimyaparSnap.createdAt) || 0 });
+    candidates.sort((a, b) => b.ts - a.ts);
+
+    for (const c of candidates) {
+      if (c.type === 'traitor') {
+        try {
+          const game = TraitorGame.fromJSON(c.snap);
+          navigate('traitorplay', { game });
+          return;
+        } catch {
+          clearActiveTraitorSession();
+        }
+      } else if (c.type === 'kimyapar') {
+        try {
+          const game = KimyaparGame.fromJSON(c.snap);
+          navigate('kimyaparplay', { game });
+          return;
+        } catch {
+          clearActiveKimyaparSession();
+        }
       }
     }
   }

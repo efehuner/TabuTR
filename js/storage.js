@@ -32,11 +32,18 @@ import {
   TRAITOR_MAX_TRAITORS,
   TRAITOR_ROUND_OPTIONS,
   DEFAULT_TRAITOR_SETTINGS,
+  KIMYAPAR_ROUND_OPTIONS,
+  DEFAULT_KIMYAPAR_SETTINGS,
 } from './config.js';
 import { getBuiltInWords } from './data/defaultWords.js';
 import { getBuiltInCharadesWords, getBuiltInCharadesTasks, getBuiltInCharadesScenes } from './data/charadesData.js';
 import { getBuiltInPuppetCards } from './data/puppetData.js';
 import { getBuiltInTraitorSets, normalizeTraitorSet } from './data/traitorData.js';
+import {
+  getBuiltInKimyaparQuestions,
+  normalizeKimyaparQuestion,
+  KIMYAPAR_CATEGORY_MAP,
+} from './data/kimyaparData.js';
 import { clamp, deepClone, uid } from './utils.js';
 
 const PREFIX = 'tabutr.';
@@ -68,7 +75,13 @@ const KEYS = {
   traitorSettings: 'traitor.settings',
   traitorCustomSets: 'traitor.custom.sets',
   traitorSeenPairs: 'traitor.seen.pairs',
+  traitorSeenGroups: 'traitor.seenGroups',
   traitorActiveSession: 'traitor.session.active',
+  kimyaparPlayers: 'kimyapar.players',
+  kimyaparSettings: 'kimyapar.settings',
+  kimyaparCustomQuestions: 'kimyapar.custom.questions',
+  kimyaparSeen: 'kimyapar.seen',
+  kimyaparActiveSession: 'kimyapar.session.active',
 };
 
 let memoryFallback = {};
@@ -650,7 +663,10 @@ function sanitizeCustomTraitorSets(sets) {
       id,
       isBuiltIn: false,
     });
-    if (!normalized || !Array.isArray(normalized.pairs)) continue;
+    if (!normalized) continue;
+    const hasGroups = Array.isArray(normalized.groups) && normalized.groups.length > 0;
+    const hasPairs = Array.isArray(normalized.pairs) && normalized.pairs.length > 0;
+    if (!hasGroups && !hasPairs) continue;
     usedIds.add(normalized.id);
     result.push({
       ...normalized,
@@ -692,6 +708,25 @@ export function clearSeenTraitorPairs() {
   return write(KEYS.traitorSeenPairs, []);
 }
 
+export function getSeenTraitorGroups() {
+  const list = read(KEYS.traitorSeenGroups, []);
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.map((id) => String(id ?? '').trim()).filter(Boolean))];
+}
+
+export function markSeenTraitorGroups(groupIds) {
+  const incoming = Array.isArray(groupIds) ? groupIds : (groupIds != null ? [groupIds] : []);
+  const cleanIncoming = [...new Set(incoming.map((id) => String(id ?? '').trim()).filter(Boolean))];
+  if (!cleanIncoming.length) return true;
+  const incomingSet = new Set(cleanIncoming);
+  const merged = [...getSeenTraitorGroups().filter((id) => !incomingSet.has(id)), ...cleanIncoming];
+  return write(KEYS.traitorSeenGroups, merged);
+}
+
+export function clearSeenTraitorGroups() {
+  return write(KEYS.traitorSeenGroups, []);
+}
+
 function sanitizeSessionForStorage(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') return null;
   if (!snapshot.sessionId || !snapshot.phase || !Array.isArray(snapshot.players)) return null;
@@ -721,5 +756,174 @@ export function clearActiveTraitorSession() {
     localStorage.removeItem(PREFIX + KEYS.traitorActiveSession);
   } catch { /* yok say */ }
   delete memoryFallback[KEYS.traitorActiveSession];
+  return true;
+}
+
+/* ═════════════ Kim Yapar? Depolama Yardımcıları ═════════════ */
+function sanitizeKimyaparPlayers(list) {
+  if (!Array.isArray(list)) return [];
+  const usedIds = new Set();
+  const result = [];
+  for (const item of list) {
+    const rawName = typeof item === 'string'
+      ? item
+      : (item && typeof item === 'object' ? item.name : '');
+    const name = String(rawName ?? '').trim();
+    if (!name) continue;
+    let id = (item && typeof item === 'object' && item.id != null) ? String(item.id).trim() : '';
+    while (!id || usedIds.has(id)) {
+      id = uid('kp');
+    }
+    usedIds.add(id);
+    result.push({ id, name });
+  }
+  return result;
+}
+
+export function getKimyaparPlayers() {
+  return sanitizeKimyaparPlayers(read(KEYS.kimyaparPlayers, []));
+}
+
+export function saveKimyaparPlayers(players) {
+  return write(KEYS.kimyaparPlayers, sanitizeKimyaparPlayers(players));
+}
+
+function normalizeKimyaparSettings(raw) {
+  const stored = raw && typeof raw === 'object' ? raw : {};
+  const merged = { ...DEFAULT_KIMYAPAR_SETTINGS, ...stored };
+
+  const rawCats = Array.isArray(merged.selectedCategories)
+    ? [...new Set(merged.selectedCategories.map((id) => String(id ?? '').trim()).filter(Boolean))]
+    : [];
+  const validCats = rawCats.filter((id) => id === 'all' || id === 'custom' || Boolean(KIMYAPAR_CATEGORY_MAP[id]));
+  const selectedCategories = !validCats.length || validCats.includes('all') ? ['all'] : validCats;
+
+  const rawTotalRounds = Number(merged.totalRounds);
+  const totalRounds = Number.isFinite(rawTotalRounds) && KIMYAPAR_ROUND_OPTIONS.includes(rawTotalRounds)
+    ? rawTotalRounds
+    : DEFAULT_KIMYAPAR_SETTINGS.totalRounds;
+
+  return {
+    selectedCategories,
+    totalRounds,
+    hideVoters: Boolean(merged.hideVoters),
+    allowSelfVote: Boolean(merged.allowSelfVote),
+  };
+}
+
+export function getKimyaparSettings() {
+  return normalizeKimyaparSettings(read(KEYS.kimyaparSettings, {}));
+}
+
+export function saveKimyaparSettings(settings) {
+  return write(KEYS.kimyaparSettings, normalizeKimyaparSettings(settings));
+}
+
+function sanitizeCustomKimyaparQuestions(list) {
+  if (!Array.isArray(list)) return [];
+  const usedIds = new Set();
+  const result = [];
+  for (const item of list) {
+    const normalized = normalizeKimyaparQuestion(item, 'custom');
+    if (!normalized) continue;
+    let id = String(normalized.id || '').trim();
+    while (!id || usedIds.has(id)) {
+      id = uid('kyc');
+    }
+    usedIds.add(id);
+    const createdAt = (item && typeof item === 'object' && Number.isFinite(Number(item.createdAt)))
+      ? Number(item.createdAt)
+      : Date.now();
+    result.push({
+      id,
+      text: normalized.text,
+      category: 'custom',
+      isCustom: true,
+      createdAt,
+    });
+  }
+  return result;
+}
+
+export function getCustomKimyaparQuestions() {
+  return sanitizeCustomKimyaparQuestions(read(KEYS.kimyaparCustomQuestions, []));
+}
+
+export function saveCustomKimyaparQuestions(list) {
+  return write(KEYS.kimyaparCustomQuestions, sanitizeCustomKimyaparQuestions(list));
+}
+
+export function addCustomKimyaparQuestion(text) {
+  const cleanText = String(text ?? '').trim().replace(/\s+/g, ' ');
+  if (!cleanText) return null;
+  const created = {
+    id: uid('kyc'),
+    text: cleanText,
+    category: 'custom',
+    isCustom: true,
+    createdAt: Date.now(),
+  };
+  const updated = [created, ...getCustomKimyaparQuestions()];
+  saveCustomKimyaparQuestions(updated);
+  return created;
+}
+
+export function deleteCustomKimyaparQuestion(id) {
+  const targetId = String(id ?? '').trim();
+  const updated = getCustomKimyaparQuestions().filter((q) => q.id !== targetId);
+  saveCustomKimyaparQuestions(updated);
+  return updated;
+}
+
+export function getAllKimyaparQuestions() {
+  return [...getCustomKimyaparQuestions(), ...getBuiltInKimyaparQuestions()];
+}
+
+export function getSeenKimyaparQuestions() {
+  const list = read(KEYS.kimyaparSeen, []);
+  if (!Array.isArray(list)) return [];
+  return [...new Set(list.map((id) => String(id ?? '').trim()).filter(Boolean))];
+}
+
+export function markSeenKimyaparQuestions(ids) {
+  const incoming = Array.isArray(ids) ? ids : (ids != null ? [ids] : []);
+  const cleanIncoming = incoming.map((id) => String(id ?? '').trim()).filter(Boolean);
+  if (!cleanIncoming.length) return true;
+  const merged = [...new Set([...getSeenKimyaparQuestions(), ...cleanIncoming])];
+  return write(KEYS.kimyaparSeen, merged);
+}
+
+export function clearSeenKimyaparQuestions() {
+  return write(KEYS.kimyaparSeen, []);
+}
+
+function sanitizeKimyaparSessionForStorage(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return null;
+  if (!snapshot.sessionId || !snapshot.phase || !Array.isArray(snapshot.players)) return null;
+  const clone = deepClone(snapshot);
+  if (clone.voteUI && typeof clone.voteUI === 'object') {
+    clone.voteUI.isBallotOpen = false;
+  } else {
+    clone.voteUI = { isBallotOpen: false };
+  }
+  return clone;
+}
+
+export function getActiveKimyaparSession() {
+  const stored = read(KEYS.kimyaparActiveSession, null);
+  return sanitizeKimyaparSessionForStorage(stored);
+}
+
+export function saveActiveKimyaparSession(snapshot) {
+  const safe = sanitizeKimyaparSessionForStorage(snapshot);
+  if (!safe) return clearActiveKimyaparSession();
+  return write(KEYS.kimyaparActiveSession, safe);
+}
+
+export function clearActiveKimyaparSession() {
+  try {
+    localStorage.removeItem(PREFIX + KEYS.kimyaparActiveSession);
+  } catch { /* yok say */ }
+  delete memoryFallback[KEYS.kimyaparActiveSession];
   return true;
 }
